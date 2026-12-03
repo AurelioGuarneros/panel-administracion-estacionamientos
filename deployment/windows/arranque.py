@@ -103,6 +103,14 @@ if __name__ == '__main__':
             raise SystemExit(iniciar())
     except Exception:
         registrar(*sys.exc_info())
+        if '--smoke-test' in sys.argv:
+            # Diagnóstico seguro: solo clase de error, archivo y línea; nunca variables ni secretos.
+            ruta_informe = Path(sys.argv[sys.argv.index('--smoke-test') + 1])
+            ruta_informe.parent.mkdir(parents=True, exist_ok=True)
+            traza = traceback.extract_tb(sys.exc_info()[2])
+            detalle = '\n'.join(f'{Path(f.filename).name}:{f.lineno} {f.name}' for f in traza)
+            ruta_informe.with_suffix('.diagnostico.txt').write_text(
+                f'{sys.exc_info()[0].__name__}\n{detalle}\n', encoding='utf-8')
         if '--smoke-test' not in sys.argv:
             from tkinter import messagebox
             messagebox.showerror('Panel de Estacionamientos', 'No se pudo iniciar el panel. Consulta la carpeta de datos y registros desde el menú Inicio.')
