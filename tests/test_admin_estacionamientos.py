@@ -57,6 +57,7 @@ class AdminTests(unittest.TestCase):
     def test_tabla_desplazable_y_pantalla_pequena(self):
         vista = ViewAdminEstacionamientos.__new__(ViewAdminEstacionamientos)
         vista.window = Mock()
+        vista.embebido = False
         vista.window.winfo_screenwidth.return_value = 480
         vista.window.winfo_screenheight.return_value = 480
         vista.recargar = Mock()
@@ -126,6 +127,7 @@ class AdminTests(unittest.TestCase):
         espacio.update(messagebox=Mock(), View_Report=Mock(), exigir_admin=exigir_admin)
         controlador = clase.__new__(clase)
         controlador.config = Mock()
+        controlador.permiso = 'admin'
         controlador.config.activos.return_value = [{'name_config': 'Activo'}]
         controlador.conectar('Inactivo', 'Usuario ficticio', {})
         espacio['View_Report'].assert_not_called()
