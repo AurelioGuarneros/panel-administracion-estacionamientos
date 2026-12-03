@@ -66,9 +66,11 @@ class AdminSinMariaDBTests(unittest.TestCase):
             pila.enter_context(patch('builtins.print'))
             login = ControllerLogin()
             login.get_data('admin_ficticio', 'clave_ficticia')
-            construir.assert_called_once()
-            self.assertEqual(construir.call_args.args[0][0]['name_config'], 'Demo')
-            self.ventana.after_idle.assert_called_once()
+            # El nuevo diseño abre primero el selector; no abre la administración
+            # automáticamente y no necesita conectar servicios externos.
+            construir.assert_not_called()
+            self.ventana.after_idle.assert_not_called()
+            self.ventana.mainloop.assert_called_once()
             error.assert_not_called()
 
     def test_reporte_solo_se_abre_al_solicitar_conexion(self):
@@ -78,7 +80,7 @@ class AdminSinMariaDBTests(unittest.TestCase):
             reporte.assert_not_called()
             controlador.conectar('Demo', 'Nombre ficticio', {})
             reporte.assert_called_once_with(user_name='Nombre ficticio', estacionamiento='Demo',
-                                            reportes={}, admin=True)
+                                            reportes={}, admin=True, container=None)
 
     def test_usuario_normal_conserva_su_acceso_original_a_reportes(self):
         self.usuario['Permits'] = 'normal'
