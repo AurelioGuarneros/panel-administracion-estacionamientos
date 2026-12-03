@@ -61,6 +61,7 @@ class AdminSinMariaDBTests(unittest.TestCase):
                 pila.enter_context(patch.object(selector, nombre, MagicMock()))
             selector.StringVar.return_value.get.return_value = ''
             pila.enter_context(patch('Views.view_admin_estacionamientos.tk.Toplevel', return_value=MagicMock()))
+            vista_selector = pila.enter_context(patch('Controller.controller_login.View_Conect'))
             construir = pila.enter_context(patch.object(ViewAdminEstacionamientos, 'construir'))
             error = pila.enter_context(patch('tkinter.messagebox.showerror'))
             pila.enter_context(patch('builtins.print'))
@@ -70,7 +71,8 @@ class AdminSinMariaDBTests(unittest.TestCase):
             # automáticamente y no necesita conectar servicios externos.
             construir.assert_not_called()
             self.ventana.after_idle.assert_not_called()
-            self.ventana.mainloop.assert_called_once()
+            vista_selector.assert_called_once_with(permiso='admin', user_name='Administrador ficticio', reportes={})
+            self.ventana.mainloop.assert_not_called()
             error.assert_not_called()
 
     def test_reporte_solo_se_abre_al_solicitar_conexion(self):
