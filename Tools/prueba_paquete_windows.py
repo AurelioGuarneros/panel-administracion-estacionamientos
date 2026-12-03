@@ -33,7 +33,8 @@ def ejecutar(informe):
                 modelo = EstacionamientosConfig(ruta, 'admin')
                 assert len(modelo.activos()) == 12
                 datos = json.loads(Path(ruta).read_text(encoding='utf-8'))
-                assert any(r['name_config'] == 'Ciudad Mendoza' for r in datos['estacionamientos_eliminados'])
+                assert any(r['name_config'] == 'Ciudad Mendoza' for r in datos['settings']), 'Ciudad Mendoza debe permanecer activo' 
+                assert any(r['name_config'] == 'Amores 1003' for r in datos['estacionamientos_eliminados']), 'Amores 1003 debe mantenerse retirado'
                 modelo.editar('Aguascalientes 143', 'Aguascalientes 143', 'aguascalientes143@pasesa.com.mx', 'db_aguascalientes_143', 'Prueba local')
                 # Construcción real del login, imágenes, temas, calendario y catálogo.
                 with patch.object(tk.Misc, 'mainloop', lambda self, *args: None):
@@ -77,5 +78,5 @@ def ejecutar(informe):
             finally:
                 os.chdir(cwd)
     informe.parent.mkdir(parents=True, exist_ok=True)
-    informe.write_text(json.dumps({'resultado': 'OK', 'activos': 12, 'retirado': 'Ciudad Mendoza',
+    informe.write_text(json.dumps({'resultado': 'OK', 'activos': 12, 'retirado': 'Amores 1003',
         'pruebas': ['preparacion', 'reinstalacion', 'edicion_catalogo', 'login_admin', 'temas', 'calendario', 'sin_red']}, indent=2), encoding='utf-8')
