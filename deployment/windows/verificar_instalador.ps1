@@ -11,7 +11,11 @@ function Ejecutar($Archivo, $Argumentos) {
         throw 'El proceso excedió tres minutos'
     }
     $p.Refresh()
-    if ($p.ExitCode -ne 0) { throw "$Archivo terminó con código $($p.ExitCode)" }
+    if ($p.ExitCode -ne 0) {
+        $diagnostico = Join-Path (Get-Location) 'dist/instaladores/prueba-windows.diagnostico.txt'
+        if (Test-Path $diagnostico) { Write-Host 'Diagnóstico seguro del ejecutable:'; Get-Content $diagnostico }
+        throw "$Archivo terminó con código $($p.ExitCode)"
+    }
 }
 Ejecutar $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="instalacion-prueba.log"'
 if (!(Test-Path "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Panel de Estacionamientos/Panel de Estacionamientos.lnk")) { throw 'Falta acceso directo' }
