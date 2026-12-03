@@ -58,7 +58,21 @@ def ejecutar(informe):
                             ventanas.append(hijo.title())
                         buscar(hijo)
                 buscar(vista.window_login)
-                assert 'Administrar estacionamientos' in ventanas
+                # Jorge integra la administración y la actualización dentro del selector.
+                # Se comprueba la existencia y el funcionamiento del panel integrado.
+                selector = next((w for w in vista.window_login.winfo_children() if isinstance(w, tk.Toplevel)), None)
+                assert selector is not None, 'Falta ventana de selección de estacionamientos'
+                from tkinter import ttk
+                botones = []
+                def reunir_botones(widget):
+                    for hijo in widget.winfo_children():
+                        if isinstance(hijo, ttk.Button):
+                            botones.append(hijo.cget('text'))
+                        reunir_botones(hijo)
+                reunir_botones(selector)
+                assert 'Administrar estacionamientos' in botones, 'Falta opción de administración'
+                assert 'Estado de actualización' in botones, 'Falta opción de actualizaciones'
+                assert 'Cargar información' in botones, 'Falta opción de informes'
                 vista.window_login.destroy()
             finally:
                 os.chdir(cwd)
