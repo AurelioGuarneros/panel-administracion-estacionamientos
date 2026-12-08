@@ -11,16 +11,16 @@ python deployment/windows/pruebas.py
 ExigirExito
 python -m PyInstaller --noconfirm --clean deployment/windows/panel.spec
 ExigirExito
-# En la rama de Consulta se distribuye solo el instalador de usuarios.
+# En las ramas de Consulta y del instalador completo, CI genera el instalador de usuarios.
 # El instalador auxiliar de desarrollo sigue exigiendo firma válida cuando se construye.
-$soloConsulta = $env:GITHUB_REF_NAME -eq 'desarrollo/consulta-windows-jorge'
+$soloUsuarios = $env:GITHUB_REF_NAME -in @('desarrollo/consulta-windows-jorge', 'desarrollo/instalador-windows-completo')
 $compilador = "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"
 if (!(Test-Path $compilador)) { throw 'Falta Inno Setup 6.' }
 & $compilador deployment/windows/usuario.iss
 ExigirExito
 
 $manifest = @()
-if (-not $soloConsulta) {
+if (-not $soloUsuarios) {
     $herramientas = New-Item -ItemType Directory -Force build/herramientas
     $descargas = @(
         @{Nombre='python.exe'; Url='https://www.python.org/ftp/python/3.13.9/python-3.13.9-amd64.exe'; Editor='Python Software Foundation'},
