@@ -125,11 +125,12 @@ def probar(puerto, clave):
         ) as avisos, patch.object(controlador.tools_instance, 'read_path_config_file',
                                    return_value=str(RAIZ / 'Public/Images/logo_pase.jpg')), patch(
             'tkinter.messagebox.showwarning'
-        ):
+        ) as aviso_pdf, patch('win32com.client.DispatchEx', side_effect=OSError('Excel ausente')):
             controlador.realizar_reporte_general(
                 [(id_boleto, entrada, salida, '00:15:00', importe, 1, 'MUESTRA', None, None)], {}, [],
             )
         avisos.showerror.assert_not_called()
+        aviso_pdf.assert_called_once()
         libro = load_workbook(destino, read_only=True)
         try:
             assert 'MUESTRA' in [celda for fila in libro['Reporte'].values for celda in fila]
