@@ -16,7 +16,7 @@ from actualizador_respaldos import ActualizadorRespaldos
 from Controller.controller_panel_general import Controller_Panel_General
 from Models import mariadb_windows as maria
 from Models.database import database_connection
-from Models.recuperacion_windows import guardar_correo, leer_correo
+from Models.recuperacion_windows import leer_correo
 from openpyxl import load_workbook
 
 BASE = 'db_integracion_windows'
@@ -69,6 +69,81 @@ def correo(uid, zip_bytes):
     return imap
 
 
+def probar_interfaz_correo():
+    """Pulsa el botón que fallaba, completa el formulario real y espera la descarga."""
+    import tkinter as tk
+    from tkinter import ttk
+    from Views.view_estado_actualizaciones import ViewEstadoActualizaciones
+
+    ruta_imap = ESTADO / 'imap-prueba.dpapi'
+    ruta_mariadb = ESTADO / 'mariadb-prueba.dpapi'
+    modelo = Mock(ruta=ESTADO / 'actualizaciones.sqlite3')
+    modelo.catalogo.ruta = CATALOGO
+    modelo.listar.return_value = {'registros': [], 'avisos': [], 'zona': 'UTC'}
+    raiz = tk.Tk()
+    raiz.withdraw()
+    errores = []
+
+    def abortar(error):
+        errores.append(error)
+        raiz.quit()
+        # Si falló el formulario, salir también de su wait_window.
+        for hijo in raiz.winfo_children():
+            for ventana in hijo.winfo_children():
+                if isinstance(ventana, tk.Toplevel):
+                    ventana.destroy()
+
+    raiz.report_callback_exception = lambda tipo, error, traza: abortar(error.with_traceback(traza))
+    vista = ViewEstadoActualizaciones(raiz, modelo)
+    adjunto = zip_respaldo(1)
+    prueba_imap, descarga_imap = correo(1, adjunto), correo(1, adjunto)
+
+    def completar_formulario():
+        ventana = next(hijo for hijo in vista.window.winfo_children() if isinstance(hijo, tk.Toplevel))
+        campos = [hijo for hijo in ventana.winfo_children() if isinstance(hijo, ttk.Entry)]
+        for campo, nombre in zip(campos, ('host', 'puerto', 'usuario', 'carpeta', 'password'), strict=True):
+            campo.delete(0, 'end')
+            campo.insert(0, str(CORREO[nombre]))
+        next(hijo for hijo in ventana.winfo_children() if isinstance(hijo, ttk.Button)).invoke()
+
+    def esperar_descarga():
+        if vista.ocupado:
+            raiz.after(20, esperar_descarga)
+        else:
+            raiz.quit()
+
+    def consultar():
+        raiz.after_idle(completar_formulario)
+        next(b for b in vista.acciones if b.cget('text') == 'Consultar y descargar ZIP').invoke()
+        if not errores:
+            esperar_descarga()
+
+    try:
+        with patch.object(maria, 'ruta_perfil', return_value=ruta_mariadb), patch(
+            'Models.recuperacion_windows.ruta_correo', return_value=ruta_imap,
+        ), patch('Tools.configurar_imap_windows.ruta_correo', return_value=ruta_imap), patch(
+            'actualizador_respaldos.imaplib.IMAP4_SSL', side_effect=[prueba_imap, descarga_imap],
+        ), patch('tkinter.messagebox.showerror', side_effect=lambda *_a, **_k: abortar(
+            AssertionError('La interfaz mostró un error durante la prueba IMAP.')
+        )):
+            raiz.after(15000, lambda: abortar(TimeoutError('La interfaz IMAP no completó la consulta.')))
+            raiz.after_idle(consultar)
+            raiz.mainloop()
+        if errores:
+            raise errores[0]
+        assert leer_correo(ruta_imap) == CORREO
+        assert CORREO['password'].encode() not in ruta_imap.read_bytes()
+        for imap in (prueba_imap, descarga_imap):
+            imap.login.assert_called_once_with(CORREO['usuario'], CORREO['password'])
+            imap.select.assert_called_once_with('INBOX', readonly=True)
+        descarga_imap.uid.assert_any_call('search', None, 'FROM', f'"{REMITENTE}"')
+        (archivo,) = (ESTADO / 'respaldos' / BASE).glob('*.zip')
+        assert archivo.read_bytes() == adjunto
+        assert 'Descargado y validado' in vista.aviso.cget('text')
+    finally:
+        raiz.destroy()
+
+
 def comprobar_datos(puerto):
     perfil = maria.leer_perfil(ESTADO / 'mariadb-prueba.dpapi')
     lector = perfil['cuentas']['lector']
@@ -84,11 +159,10 @@ def probar(puerto, clave):
     ESTADO.mkdir(parents=True, exist_ok=True)
     registro = {'name_config': NOMBRE, 'database': BASE, 'email': REMITENTE}
     CATALOGO.write_text(json.dumps({'settings': [registro]}), encoding='utf-8')
-    guardar_correo(ESTADO / 'imap-prueba.dpapi', CORREO)
-    assert b'solo-fixture' not in (ESTADO / 'imap-prueba.dpapi').read_bytes()
     with maria.conexion(puerto, 'root', clave, autocommit=True) as admin:
         cuentas = maria.aprovisionar(admin, [BASE])
         maria.guardar_perfil(ESTADO / 'mariadb-prueba.dpapi', puerto, [BASE], cuentas)
+        probar_interfaz_correo()
         perfil = {'imap': CORREO, 'mariadb': {'puerto': puerto, **cuentas}, 'estaciones': [registro]}
         servicio = ActualizadorRespaldos(CATALOGO, ESTADO, perfil, ('root', clave))
         for uid in (1, 2, 2):

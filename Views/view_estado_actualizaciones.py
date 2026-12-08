@@ -165,7 +165,6 @@ class ViewEstadoActualizaciones:
 
         from tkinter import simpledialog
         import json
-        import os
         import tempfile
         from pathlib import Path
 
