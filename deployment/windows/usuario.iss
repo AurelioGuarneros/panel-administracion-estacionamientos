@@ -28,7 +28,7 @@ Name: "mariadb"; Description: "Instalar un servicio local nuevo de MariaDB 10.11
 #endif
 [Files]
 #ifdef ConMariaDB
-Source: "..\..\build\mariadb\mariadb-10.11.16-winx64.zip"; DestDir: "{app}\mariadb"; Flags: ignoreversion
+Source: "..\..\build\mariadb\mariadb-10.11.20-winx64.zip"; DestDir: "{app}\mariadb"; Flags: ignoreversion
 Source: "instalar_mariadb.ps1"; DestDir: "{app}\mariadb"; Flags: ignoreversion
 #endif
 Source: "..\..\dist\PanelEstacionamientos\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -50,7 +50,7 @@ var
 begin
   if (CurStep = ssPostInstall) and (not WizardSilent) and WizardIsTaskSelected('mariadb') then begin
     if not ShellExec('runas', ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-      ExpandConstant('-NoProfile -ExecutionPolicy RemoteSigned -File "{app}\mariadb\instalar_mariadb.ps1" -Paquete "{app}\mariadb\mariadb-10.11.16-winx64.zip"'),
+      ExpandConstant('-NoProfile -ExecutionPolicy RemoteSigned -File "{app}\mariadb\instalar_mariadb.ps1" -Paquete "{app}\mariadb\mariadb-10.11.20-winx64.zip"'),
       '', SW_SHOW, ewWaitUntilTerminated, Codigo) or (Codigo <> 0) then
       MsgBox('No se completó la instalación de MariaDB. El panel quedó instalado. Revisa permisos, servicio y puerto antes de reintentar.', mbError, MB_OK)
     else

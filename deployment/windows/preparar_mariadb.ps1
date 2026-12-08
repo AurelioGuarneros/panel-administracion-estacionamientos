@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$version = '10.11.16'
+$version = '10.11.20'
 $archivo = "mariadb-$version-winx64.zip"
 $base = "https://archive.mariadb.org/mariadb-$version"
 $directorio = New-Item -ItemType Directory -Force build/mariadb

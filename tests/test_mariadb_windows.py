@@ -8,10 +8,10 @@ class MariaDBWindowsTests(unittest.TestCase):
     def setUp(self):
         self.admin = MagicMock()
         self.cursor = self.admin.cursor.return_value.__enter__.return_value
-        self.cursor.fetchone.return_value = ('10.11.16-MariaDB',)
+        self.cursor.fetchone.return_value = ('10.11.20-MariaDB',)
 
     def test_compatibilidad_solo_lectura(self):
-        self.assertEqual(maria.comprobar_servidor(self.admin), '10.11.16-MariaDB')
+        self.assertEqual(maria.comprobar_servidor(self.admin), '10.11.20-MariaDB')
         self.cursor.execute.assert_called_once_with('SELECT VERSION()')
         self.cursor.fetchone.return_value = ('8.4.0-MySQL',)
         with self.assertRaises(ValueError):

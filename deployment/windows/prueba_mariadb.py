@@ -13,12 +13,27 @@ def probar():
     puerto = maria.PUERTO_PANEL
     with maria.conexion(puerto, 'root', os.environ.pop('PANEL_CI_MARIADB_CLAVE'), autocommit=True) as admin:
         assert maria.comprobar_servidor(admin).startswith('10.11.')
+        if '--despues-de-reinstalar' in sys.argv:
+            with admin.cursor() as cursor:
+                cursor.execute('SELECT valor FROM db_panel_prueba.testigo')
+                assert cursor.fetchall() == ((19,),)
+            return
         with admin.cursor() as cursor:
             cursor.execute('CREATE DATABASE db_panel_prueba')
             cursor.execute('CREATE DATABASE dbXpanelXprueba')
             cursor.execute('CREATE TABLE db_panel_prueba.testigo (valor INT)')
             cursor.execute('INSERT INTO db_panel_prueba.testigo VALUES (19)')
         cuentas = maria.aprovisionar(admin, ['db_panel_prueba'])
+        with admin.cursor() as cursor:
+            for cuenta in cuentas.values():
+                cursor.execute("SELECT plugin FROM mysql.user WHERE User=%s AND Host='127.0.0.1'", cuenta['user'])
+                assert cursor.fetchone() == ('mysql_native_password',)
+        try:
+            maria.conexion(puerto, cuentas['lector']['user'], 'credencial-incorrecta-de-prueba').close()
+        except pymysql.err.OperationalError as error:
+            assert error.args[0] == 1045
+        else:
+            raise AssertionError('La cuenta aceptó una contraseña incorrecta.')
         with tempfile.TemporaryDirectory() as carpeta:
             perfil = Path(carpeta) / 'mariadb.dpapi'
             maria.guardar_perfil(perfil, puerto, ['db_panel_prueba'], cuentas)

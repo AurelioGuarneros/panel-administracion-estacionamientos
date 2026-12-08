@@ -34,7 +34,7 @@ try {
     & icacls.exe $raiz /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)RX' | Out-Null
     if ($LASTEXITCODE) { throw 'No se pudo restringir la carpeta.' }
     Expand-Archive -LiteralPath $Paquete -DestinationPath $raiz
-    $programa = Join-Path $raiz 'mariadb-10.11.16-winx64'
+    $programa = Join-Path $raiz 'mariadb-10.11.20-winx64'
     $bin = Join-Path $programa 'bin'
     $servidor = Join-Path $bin 'mariadbd.exe'
     $inicializador = Join-Path $bin 'mariadb-install-db.exe'

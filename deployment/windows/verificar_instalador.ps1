@@ -49,7 +49,7 @@ ComprobarDatos
 
 
 # Instancia efímera dedicada, a partir del mismo ZIP y script incluidos en el instalador.
-$paquete = Join-Path $app 'mariadb/mariadb-10.11.16-winx64.zip'
+$paquete = Join-Path $app 'mariadb/mariadb-10.11.20-winx64.zip'
 $aprovisionar = Join-Path $app 'mariadb/instalar_mariadb.ps1'
 $clave = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
 try {
@@ -63,8 +63,13 @@ try {
     $env:PANEL_CI_MARIADB_CLAVE = $clave
     python deployment/windows/prueba_mariadb.py
     if ($LASTEXITCODE) { throw 'Falló autenticación, permisos o conservación de datos MariaDB.' }
+    $ini = Join-Path $env:ProgramFiles 'PanelMariaDB1011/datos/my.ini'
+    $hashIni = (Get-FileHash -LiteralPath $ini).Hash
     Ejecutar $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
     ComprobarDatos
+    if ((Get-FileHash -LiteralPath $ini).Hash -ne $hashIni) { throw 'Se modificó my.ini al reinstalar.' }
+    python deployment/windows/prueba_mariadb.py --despues-de-reinstalar
+    if ($LASTEXITCODE) { throw 'Falló la comprobación de datos tras reinstalar.' }
     $despues = Get-CimInstance Win32_Service -Filter "Name='PanelMariaDB1011'"
     if ($despues.ProcessId -ne $servicio.ProcessId -or $despues.PathName -ne $servicio.PathName) {
         throw 'La reinstalación modificó la instancia MariaDB existente.'
