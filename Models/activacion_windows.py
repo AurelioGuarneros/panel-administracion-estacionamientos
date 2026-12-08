@@ -56,13 +56,14 @@ def inspeccionar(cursor, esquema, ignorar_mayusculas, *, previa=False):
 def activar(admin, base, huella):
     if not re.fullmatch(r'db_[A-Za-z0-9_]{1,49}', base) or not re.fullmatch(r'[0-9a-f]{64}', huella):
         raise ValueError('Base o huella inválida.')
-    from Models.mariadb_windows import comprobar_servidor
+    from Models.mariadb_windows import comprobar_servidor, esquema_servidor, modo_nombres
 
     comprobar_servidor(admin)
-    temporal = 'panel_stage_' + base
     with admin.cursor() as cursor:
-        cursor.execute('SELECT @@lower_case_table_names')
-        plegar = bool(cursor.fetchone()[0])
+        modo = modo_nombres(cursor)
+        base = esquema_servidor(base, modo)
+        temporal = 'panel_stage_' + base
+        plegar = bool(modo)
         # El bloqueo del servidor también cubre diferentes perfiles de Windows.
         cursor.execute('SELECT GET_LOCK(%s, 0)', ('panel:' + base.lower(),))
         if cursor.fetchone()[0] != 1:

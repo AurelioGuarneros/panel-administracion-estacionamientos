@@ -454,9 +454,9 @@ class ActualizadorRespaldos:
                     fila = c.fetchone()
                 return {'sha256':fila[0],'fecha':float(fila[1])} if fila else None
             finally: conexion.close()
-        except pymysql.err.OperationalError:
-            return None
-        except pymysql.err.ProgrammingError:
+        except (pymysql.err.OperationalError, pymysql.err.ProgrammingError) as error:
+            if 'puerto' in self.perfil['mariadb'] and error.args[0] not in (1049, 1146):
+                raise
             return None
 
     def _temporal_tiene_tablas(self, base):
@@ -464,7 +464,11 @@ class ActualizadorRespaldos:
         conexion = pymysql.connect(**conexion_local(self.perfil,'importador'))
         try:
             with conexion.cursor() as c:
-                c.execute('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s',('panel_stage_'+base,))
+                temporal = 'panel_stage_' + base
+                if 'puerto' in self.perfil['mariadb']:
+                    from Models.mariadb_windows import esquema_servidor, modo_nombres
+                    temporal = esquema_servidor(temporal, modo_nombres(c))
+                c.execute('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s', (temporal,))
                 return bool(c.fetchone()[0])
         finally: conexion.close()
 
@@ -511,7 +515,12 @@ class ActualizadorRespaldos:
         for _ in sql_validado(archivo,base): pass
         conexion = pymysql.connect(**conexion_local(perfil,'importador',autocommit=True))
         try:
+            windows = 'puerto' in perfil['mariadb']
             with conexion.cursor() as cursor:
+                if windows:
+                    from Models.mariadb_windows import esquema_servidor, modo_nombres
+                    modo = modo_nombres(cursor)
+                    temporal = esquema_servidor(temporal, modo)
                 cursor.execute(f'CREATE DATABASE IF NOT EXISTS `{temporal}`')
                 cursor.execute('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s',(temporal,))
                 if cursor.fetchone()[0]: raise RuntimeError('Temporal ocupada: se conserva para revisión.')
@@ -520,11 +529,8 @@ class ActualizadorRespaldos:
                 cursor.execute('SET SESSION foreign_key_checks=0')
                 for sql in sql_validado(archivo,base): cursor.execute(sql)
                 cursor.execute('SET SESSION foreign_key_checks=1')
-            if 'puerto' in perfil['mariadb']:
-                with conexion.cursor() as cursor:
-                    cursor.execute('SELECT @@lower_case_table_names')
-                    plegar = bool(cursor.fetchone()[0])
-                verificar_integridad(conexion, temporal, ignorar_mayusculas=plegar)
+            if windows:
+                verificar_integridad(conexion, temporal, ignorar_mayusculas=bool(modo))
             else:
                 verificar_integridad(conexion,temporal)
             if huella_archivo(archivo) != calculada: raise ValueError('El ZIP cambió durante la restauración.')

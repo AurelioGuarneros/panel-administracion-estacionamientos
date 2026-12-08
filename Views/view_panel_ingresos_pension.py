@@ -221,14 +221,15 @@ class View_Panel_Ingresos_Pensiones:
         self.lista_desplegable_años.grid(row=3, column=1, padx=5, pady=5)
         self.lista_desplegable_años.current(3)
 
-        # Establecer tamaño mínimo de la ventana
-        ancho_min = seccion_información.winfo_width()
-        alto_min = seccion_información.winfo_height()
-        self.panel_ingresos_pensiones.wm_minsize(ancho_min, alto_min)
+        if not self.embebido:
+            # Establecer tamaño mínimo de la ventana
+            ancho_min = seccion_información.winfo_width()
+            alto_min = seccion_información.winfo_height()
+            self.panel_ingresos_pensiones.wm_minsize(ancho_min, alto_min)
 
-        ancho_max = self.panel_ingresos_pensiones.winfo_screenwidth()
-        alto_max = self.panel_ingresos_pensiones.winfo_screenheight()
-        self.panel_ingresos_pensiones.wm_maxsize(ancho_max, alto_max)
+            ancho_max = self.panel_ingresos_pensiones.winfo_screenwidth()
+            alto_max = self.panel_ingresos_pensiones.winfo_screenheight()
+            self.panel_ingresos_pensiones.wm_maxsize(ancho_max, alto_max)
 
     def llenar_tabla(self, registros: list, registros_cortesia: list) -> None:
         """

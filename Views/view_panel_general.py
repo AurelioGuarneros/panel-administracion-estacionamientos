@@ -695,14 +695,15 @@ class View_Panel_General:
         ##########################################################################################################
         ##########################################################################################################
 
-        # Establecer tamaño mínimo de la ventana
-        ancho_min = notebook_consulta_general.winfo_width()
-        alto_min = notebook_consulta_general.winfo_height()
-        self.panel.wm_minsize(ancho_min, alto_min)
+        if not self.embebido:
+            # Establecer tamaño mínimo de la ventana
+            ancho_min = notebook_consulta_general.winfo_width()
+            alto_min = notebook_consulta_general.winfo_height()
+            self.panel.wm_minsize(ancho_min, alto_min)
 
-        ancho_max = self.panel.winfo_screenwidth()
-        alto_max = self.panel.winfo_screenheight()
-        self.panel.wm_maxsize(ancho_max, alto_max)
+            ancho_max = self.panel.winfo_screenwidth()
+            alto_max = self.panel.winfo_screenheight()
+            self.panel.wm_maxsize(ancho_max, alto_max)
 
     def view_tabla(self):
         """

@@ -412,14 +412,15 @@ class View_Panel_Boletos_Ingresos:
         boton_borrar_intervalo.grid(
             column=2, row=0, padx=5, pady=5, sticky=tk.NW)
 
-        # Establecer tamaño mínimo de la ventana
-        ancho_min = seccion_reporte_boletos_e_ingresos.winfo_width()
-        alto_min = seccion_reporte_boletos_e_ingresos.winfo_height()
-        self.panel_boletos.wm_minsize(ancho_min, alto_min)
+        if not self.embebido:
+            # Establecer tamaño mínimo de la ventana
+            ancho_min = seccion_reporte_boletos_e_ingresos.winfo_width()
+            alto_min = seccion_reporte_boletos_e_ingresos.winfo_height()
+            self.panel_boletos.wm_minsize(ancho_min, alto_min)
 
-        ancho_max = self.panel_boletos.winfo_screenwidth()
-        alto_max = self.panel_boletos.winfo_screenheight()
-        self.panel_boletos.wm_maxsize(ancho_max, alto_max)
+            ancho_max = self.panel_boletos.winfo_screenwidth()
+            alto_max = self.panel_boletos.winfo_screenheight()
+            self.panel_boletos.wm_maxsize(ancho_max, alto_max)
 
     def llenar_tabla(self,
                      registros):

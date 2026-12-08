@@ -23,6 +23,12 @@ def mensaje_conexion(error):
     codigo = argumentos[0] if argumentos else None
     if codigo in (2059, 1251) or any('gssapi' in str(valor).lower() for valor in argumentos):
         return ERROR_GSSAPI
+    if codigo == 1049:
+        return 'La base de consulta aún no existe. Descarga e importa un respaldo antes de abrir reportes (1049).'
+    if codigo in (1044, 1142, 1227):
+        return f'MariaDB denegó un permiso para el esquema u operación solicitados ({codigo}).'
+    if codigo == 1146:
+        return 'Falta una tabla de la base de consulta. Verifica el respaldo importado (1146).'
     if codigo == 1045:
         return 'MariaDB rechazó las credenciales o el origen de la cuenta.'
     if codigo in (2002, 2003):
@@ -49,6 +55,15 @@ def comprobar_servidor(admin):
     return version
 
 
+def modo_nombres(cursor):
+    cursor.execute('SELECT @@lower_case_table_names')
+    return cursor.fetchone()[0]
+
+
+def esquema_servidor(esquema, modo):
+    return esquema.lower() if modo == 1 else esquema
+
+
 def aprovisionar(admin, bases):
     """Crea identidades nuevas. Solo concede permisos sobre los esquemas del catálogo."""
     bases = sorted(set(bases))
@@ -63,6 +78,7 @@ def aprovisionar(admin, bases):
     creadas = []
     try:
         with admin.cursor() as cursor:
+            modo = modo_nombres(cursor)
             for rol, cuenta in cuentas.items():
                 cursor.execute(
                     "CREATE USER %s@'127.0.0.1' IDENTIFIED VIA mysql_native_password USING %s",
@@ -72,7 +88,7 @@ def aprovisionar(admin, bases):
                 for base in bases:
                     esquema = 'panel_stage_' + base if rol == 'importador' else base
                     # En GRANT los guiones bajos de esquemas se tratan como comodines.
-                    literal = esquema.replace('_', r'\_')
+                    literal = esquema_servidor(esquema, modo).replace('_', r'\_')
                     permisos = ('CREATE, DROP, INSERT, SELECT, ALTER, INDEX, REFERENCES'
                                 if rol == 'importador' else 'SELECT, SHOW VIEW')
                     cursor.execute(f"GRANT {permisos} ON `{literal}`.* TO %s@'127.0.0.1'", cuenta['user'])

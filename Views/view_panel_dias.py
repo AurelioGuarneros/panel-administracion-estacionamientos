@@ -287,14 +287,15 @@ class View_Panel_Dias:
 
 
 
-        # Establecer tamaño mínimo de la ventana
-        # ancho_min = seccion_información.winfo_width()
-        # alto_min = seccion_información.winfo_height()
-        # self.panel_dias.wm_minsize(ancho_min, alto_min)
+        if not self.embebido:
+            # Establecer tamaño mínimo de la ventana
+            # ancho_min = seccion_información.winfo_width()
+            # alto_min = seccion_información.winfo_height()
+            # self.panel_dias.wm_minsize(ancho_min, alto_min)
 
-        ancho_max = self.panel_dias.winfo_screenwidth()
-        alto_max = self.panel_dias.winfo_screenheight()
-        self.panel_dias.wm_maxsize(ancho_max, alto_max)
+            ancho_max = self.panel_dias.winfo_screenwidth()
+            alto_max = self.panel_dias.winfo_screenheight()
+            self.panel_dias.wm_maxsize(ancho_max, alto_max)
 
     def llenar_tabla(self, registros: list) -> None:
         """

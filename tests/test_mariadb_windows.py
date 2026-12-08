@@ -28,6 +28,23 @@ class MariaDBWindowsTests(unittest.TestCase):
             self.assertNotIn(cuenta['password'], repr(consultas))
         self.assertTrue(all('GRANT OPTION' not in sentencia for sentencia in sql))
 
+    def test_grants_de_punta_respetan_modo_de_nombres_del_servidor(self):
+        base = 'db_PUNTO_SANTA_ROSA_PV'
+        for modo, esperado in ((0, base), (1, base.lower()), (2, base)):
+            with self.subTest(modo=modo):
+                self.cursor.reset_mock()
+                self.cursor.fetchone.side_effect = [('10.11.20-MariaDB',), (modo,)]
+                maria.aprovisionar(self.admin, [base])
+                esquema = esperado.replace('_', r'\_')
+                grants = [l.args[0] for l in self.cursor.execute.call_args_list if l.args[0].startswith('GRANT')]
+                self.assertEqual(len(grants), 2)
+                self.assertIn(f'`{esquema}`.*', grants[1])
+
+    def test_distingue_base_ausente_de_permiso_denegado(self):
+        self.assertIn('aún no existe', maria.mensaje_conexion(Exception(1049, 'dato privado')))
+        self.assertIn('denegó un permiso', maria.mensaje_conexion(Exception(1044, 'dato privado')))
+        self.assertNotIn('dato privado', maria.mensaje_conexion(Exception(1044, 'dato privado')))
+
     def test_catalogo_invalido_sin_sql(self):
         with self.assertRaises(ValueError):
             maria.aprovisionar(self.admin, ['db_a`.*'])

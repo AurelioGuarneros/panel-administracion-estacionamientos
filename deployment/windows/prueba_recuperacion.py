@@ -13,14 +13,16 @@ RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ))
 from activador_respaldos import RELACIONES_OBLIGATORIAS, TABLAS_OBLIGATORIAS
 from actualizador_respaldos import ActualizadorRespaldos
-from Controller.controller_panel_general import Controller_Panel_General
+from Models.queries import Queries
 from Models import mariadb_windows as maria
 from Models.database import database_connection
 from Models.recuperacion_windows import leer_correo
 from openpyxl import load_workbook
 
-BASE = 'db_integracion_windows'
-NOMBRE = 'Estacionamiento ficticio'
+PUNTA = next(r for r in json.loads((RAIZ / 'Config/catalogo_inicial.json').read_text(encoding='utf-8'))['settings']
+             if r['name_config'] == 'PUNTA SANTA ROSA PV')
+BASE = PUNTA['database']
+NOMBRE = PUNTA['name_config']
 REMITENTE = 'estacion@example.invalid'
 DATOS = Path(os.environ['LOCALAPPDATA']) / 'PanelEstacionamientos/datos'
 ESTADO = DATOS / 'estado'
@@ -29,21 +31,26 @@ CORREO = {'host': 'correo.example.invalid', 'puerto': 993, 'carpeta': 'INBOX',
           'usuario': 'panel@example.invalid', 'password': 'solo-fixture'}
 
 
-def zip_respaldo(uid):
-    sql = []
+def zip_respaldo(uid, base=BASE):
+    sql = [f'USE `{base}`;']
     for tabla in sorted(TABLAS_OBLIGATORIAS):
         columnas = ['`id` INT NOT NULL', 'PRIMARY KEY (`id`)']
         if tabla == 'Entradas':
-            columnas += ['`Entrada` DATETIME', '`Salida` DATETIME', '`Importe` INT']
+            columnas += ['`Entrada` DATETIME', '`Salida` DATETIME', '`Importe` INT', '`TiempoTotal` VARCHAR(12)',
+                         '`CorteInc` INT', '`Placas` VARCHAR(20)', '`TarifaPreferente` VARCHAR(20)',
+                         '`QRpromo` VARCHAR(20)']
         if tabla == 'Cortes':
-            columnas += ['`FechaIni` DATETIME']
+            columnas += ['`FechaIni` DATETIME', '`Folio` INT']
+        if tabla == 'Pensionados':
+            columnas += [f'`{nombre}` VARCHAR(40)' for nombre in
+                         ('Num_tarjeta', 'Nom_cliente', 'Apell1_cliente', 'Apell2_cliente')]
         for hija, padre in RELACIONES_OBLIGATORIAS:
             if tabla == hija:
                 columnas += ['`padre` INT', f'FOREIGN KEY (`padre`) REFERENCES `{padre}` (`id`)']
         sql.append(f'CREATE TABLE `{tabla}` ({", ".join(columnas)}) ENGINE=InnoDB;')
     sql += [
-        f"INSERT INTO `Entradas` VALUES ({uid},'2026-12-01 12:00:00','2026-12-01 12:15:00',{uid * 10});",
-        "INSERT INTO `Cortes` VALUES (1,'2026-12-01 12:15:00');",
+        f"INSERT INTO `Entradas` VALUES ({uid},'2026-12-01 12:00:00','2026-12-01 12:15:00',{uid * 10},'00:15:00',1,'MUESTRA','Normal',NULL);",
+        "INSERT INTO `Cortes` VALUES (1,'2026-12-01 12:15:00',1);",
     ]
     datos = io.BytesIO()
     with zipfile.ZipFile(datos, 'w') as archivo:
@@ -144,6 +151,69 @@ def probar_interfaz_correo():
         raiz.destroy()
 
 
+def probar_pantallas(consulta, destino, id_boleto):
+    """Abre las consultas reales desde el menú y exporta desde General."""
+    import tkinter as tk
+    from tkinter import ttk
+    from Views.view_select_report import View_Report
+
+    def widgets(padre, clase):
+        for hijo in padre.winfo_children():
+            if isinstance(hijo, clase):
+                yield hijo
+            yield from widgets(hijo, clase)
+
+    def boton(padre, texto):
+        return next(b for b in widgets(padre, ttk.Button) if b.cget('text') == texto)
+
+    def imagen(_self, tipo, nombre):
+        assert tipo == 'images'
+        archivo = 'logo_pase.jpg' if nombre == 'logo_pase' else nombre + '.png'
+        return str(RAIZ / 'Public/Images' / archivo)
+
+    consulta_vista = Queries.__new__(Queries)
+    consulta_vista.data_base = consulta
+    raiz = tk.Tk()
+    raiz.withdraw()
+    errores = []
+    raiz.report_callback_exception = lambda _tipo, error, traza: errores.append(error.with_traceback(traza))
+    contenedor = ttk.Frame(raiz)
+    contenedor.pack()
+    permisos = dict.fromkeys(('Reporte_General', 'Reporte_Boletos_Ingresos', 'Reporte_Dias',
+                              'Reporte_Pensionados', 'Reporte_Ingresos_Pension', 'Reporte_Cambios_Sistema'), True)
+    try:
+        with patch('Views.view_select_report.Queries', return_value=consulta_vista), patch(
+            'Tools.proyect_tools.Tools.read_path_config_file', imagen
+        ), patch('tkinter.filedialog.asksaveasfilename', return_value=str(destino)), patch(
+            'tkinter.messagebox.showinfo'
+        ), patch('tkinter.messagebox.showwarning') as avisos, patch(
+            'tkinter.messagebox.showerror'
+        ) as fallos, patch('win32com.client.DispatchEx', side_effect=OSError('Excel ausente')):
+            View_Report('Usuario ficticio', NOMBRE, permisos, container=contenedor)
+            for titulo in ('General', 'Boletos / Ingresos', 'Diario', 'Pensiones',
+                           'Ingresos Pensiones', 'Cambios del sistema'):
+                boton(contenedor, titulo).invoke()
+                raiz.update()
+                if errores:
+                    raise errores[0]
+                if titulo == 'General':
+                    folio = next(e for e in widgets(contenedor, ttk.Entry)
+                                 if isinstance(e.master, ttk.LabelFrame) and e.master.cget('text') == 'Consulta boleto')
+                    folio.insert(0, str(id_boleto))
+                    boton(contenedor, 'Realizar consulta').invoke()
+                    tabla = next(widgets(contenedor, ttk.Treeview))
+                    (fila,) = tabla.get_children()
+                    assert str(tabla.item(fila, 'values')[0]) == str(id_boleto)
+                    boton(contenedor, 'Generar reporte').invoke()
+                boton(contenedor, '← Volver a opciones').invoke()
+                if errores:
+                    raise errores[0]
+            fallos.assert_not_called()
+            avisos.assert_called_once()
+    finally:
+        raiz.destroy()
+
+
 def comprobar_datos(puerto):
     perfil = maria.leer_perfil(ESTADO / 'mariadb-prueba.dpapi')
     lector = perfil['cuentas']['lector']
@@ -165,6 +235,9 @@ def probar(puerto, clave):
         probar_interfaz_correo()
         perfil = {'imap': CORREO, 'mariadb': {'puerto': puerto, **cuentas}, 'estaciones': [registro]}
         servicio = ActualizadorRespaldos(CATALOGO, ESTADO, perfil, ('root', clave))
+        with patch('actualizador_respaldos.imaplib.IMAP4_SSL', return_value=correo(9, zip_respaldo(9, 'db_otra'))):
+            assert servicio.ejecutar_todos(importar=True)[0][1].startswith('Error')
+        assert servicio.obtener_ultima_importacion(NOMBRE) is None
         for uid in (1, 2, 2):
             imap = correo(uid, zip_respaldo(uid))
             with patch('actualizador_respaldos.imaplib.IMAP4_SSL', return_value=imap) as abrir:
@@ -192,19 +265,10 @@ def probar(puerto, clave):
         (id_boleto, entrada, salida, importe), = consulta.execute_query('SELECT id, Entrada, Salida, Importe FROM Entradas')
         assert consulta.execute_query('SELECT MAX(FechaIni) FROM Cortes') == ((salida,),)
         consulta.close_connection()
-        controlador = Controller_Panel_General(estacionamiento=NOMBRE, user_name='Usuario ficticio')
         destino = ESTADO / 'reporte-prueba.xlsx'
-        with patch('Controller.controller_panel_general.filedialog.asksaveasfilename', return_value=str(destino)), patch(
-            'Controller.controller_panel_general.messagebox'
-        ) as avisos, patch.object(controlador.tools_instance, 'read_path_config_file',
-                                   return_value=str(RAIZ / 'Public/Images/logo_pase.jpg')), patch(
-            'tkinter.messagebox.showwarning'
-        ) as aviso_pdf, patch('win32com.client.DispatchEx', side_effect=OSError('Excel ausente')):
-            controlador.realizar_reporte_general(
-                [(id_boleto, entrada, salida, '00:15:00', importe, 1, 'MUESTRA', None, None)], {}, [],
-            )
-        avisos.showerror.assert_not_called()
-        aviso_pdf.assert_called_once()
+        with maria.conexion(puerto, cuentas['lector']['user'], cuentas['lector']['password'], database=BASE) as lector:
+            consulta.connection = lector
+            probar_pantallas(consulta, destino, id_boleto)
         libro = load_workbook(destino, read_only=True)
         try:
             assert 'MUESTRA' in [celda for fila in libro['Reporte'].values for celda in fila]

@@ -214,14 +214,15 @@ class View_panel_cambios:
         self.lista_desplegable_años.current(3)
 
 
-        # Establecer tamaño mínimo de la ventana
-        # ancho_min = seccion_información.winfo_width()
-        # alto_min = seccion_información.winfo_height()
-        # self.panel_cambios.wm_minsize(ancho_min, alto_min)
+        if not self.embebido:
+            # Establecer tamaño mínimo de la ventana
+            # ancho_min = seccion_información.winfo_width()
+            # alto_min = seccion_información.winfo_height()
+            # self.panel_cambios.wm_minsize(ancho_min, alto_min)
 
-        ancho_max = self.panel_cambios.winfo_screenwidth()
-        alto_max = self.panel_cambios.winfo_screenheight()
-        self.panel_cambios.wm_maxsize(ancho_max, alto_max)
+            ancho_max = self.panel_cambios.winfo_screenwidth()
+            alto_max = self.panel_cambios.winfo_screenheight()
+            self.panel_cambios.wm_maxsize(ancho_max, alto_max)
 
     def llenar_tabla(self, registros: list) -> None:
         """

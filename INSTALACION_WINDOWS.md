@@ -79,3 +79,29 @@ La aceptación final necesita Windows 10 y 11 limpios: doble clic, asistente gr�
 6. En una actualización vuelve a ejecutar el instalador con el panel cerrado. Se conservan los usuarios, configuración cifrada, ZIP e historial local, además del servicio y sus bases. El perfil cifrado está vinculado al mismo usuario de Windows. La migración desde un equipo anterior sigue siendo aparte de la reinstalación sobre el mismo equipo.
 
 La aceptación en CI usa un servidor MariaDB real, correo IMAP simulado, un ZIP inválido y dos versiones de un respaldo ficticio válido. Verifica descarga, importación, resguardo de la versión anterior, reconexión a través de los puertos 3317 y 3306, reporte XLSX y conservación durante la reinstalación. El acceso al buzón real y la exportación PDF con Excel se comprueban en el equipo de Jorge.
+
+## Diagnóstico de Punta Santa Rosa PV en Windows
+
+El nombre de la estación es **PUNTA SANTA ROSA PV**. El identificador histórico del catálogo y del respaldo es `db_PUNTO_SANTA_ROSA_PV`. MariaDB puede guardar ese identificador en minúsculas según `lower_case_table_names`. El panel conserva el identificador del catálogo y usa la forma que espera el servidor al preparar el temporal y activar el respaldo. Un error 1049 al abrir el reporte indica que todavía falta la base activa. Un error 1044, 1142 o 1227 indica un privilegio denegado. Si falla la importación, no borres el temporal ni sustituyas los permisos: su estado permite distinguir un fallo de restauración de uno de activación.
+
+Ejecuta en PowerShell con el mismo usuario de Windows que abre el panel. La salida muestra solo identificadores, puertos y metadatos de archivos.
+
+```powershell
+$datos = Join-Path $env:LOCALAPPDATA 'PanelEstacionamientos\datos'
+$catalogo = Get-Content (Join-Path $datos 'Config\config_files\database_connection_configuration.json') -Raw | ConvertFrom-Json
+$catalogo.settings | Where-Object { $_.name_config -eq 'PUNTA SANTA ROSA PV' } | Select-Object name_config,id,database,activo
+3306,3317 | ForEach-Object { Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $_ -State Listen -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort }
+$zip = Join-Path $datos 'estado\respaldos\db_PUNTO_SANTA_ROSA_PV'
+Get-ChildItem $zip -Filter '*.zip' -File -ErrorAction SilentlyContinue | Select-Object Name,Length,LastWriteTime
+```
+
+Para comprobar esquemas y permisos, usa el cliente oficial de MariaDB con el puerto seleccionado. `--password` abre un prompt local y permite mantener la contraseña fuera del comando. Ejecuta estas consultas con una cuenta autorizada a ver los metadatos.
+
+```powershell
+$cliente = Join-Path $env:ProgramFiles 'PanelMariaDB1011\mariadb-10.11.20-winx64\bin\mariadb.exe'
+if (!(Test-Path $cliente)) { $cliente = (Get-Command mariadb.exe -ErrorAction Stop).Source }
+$puerto = 3317  # Usa 3306 si el panel usa la instancia existente.
+& $cliente --host=127.0.0.1 --port=$puerto --user=root --password --execute "SELECT VERSION(), @@lower_case_table_names; SELECT TABLE_SCHEMA,COUNT(*) AS tablas FROM information_schema.TABLES WHERE LOWER(TABLE_SCHEMA) IN ('db_punto_santa_rosa_pv','panel_stage_db_punto_santa_rosa_pv') GROUP BY TABLE_SCHEMA; SELECT GRANTEE,TABLE_SCHEMA,PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE REPLACE(LOWER(TABLE_SCHEMA),CHAR(92),'') IN ('db_punto_santa_rosa_pv','panel_stage_db_punto_santa_rosa_pv') AND (GRANTEE LIKE '%panel_imp_%' OR GRANTEE LIKE '%panel_lect_%');"
+```
+
+Comparte también el estado de la fila de Punta en **Estado de actualización** después de descargar y después de intentar importar. Conserva los ZIP y los perfiles privados en el equipo.
