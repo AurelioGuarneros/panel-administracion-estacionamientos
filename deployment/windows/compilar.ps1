@@ -16,7 +16,8 @@ ExigirExito
 $soloUsuarios = $env:GITHUB_REF_NAME -in @('desarrollo/consulta-windows-jorge', 'desarrollo/instalador-windows-completo')
 $compilador = "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"
 if (!(Test-Path $compilador)) { throw 'Falta Inno Setup 6.' }
-& $compilador deployment/windows/usuario.iss
+& "$PSScriptRoot/preparar_mariadb.ps1"
+& $compilador /DConMariaDB deployment/windows/usuario.iss
 ExigirExito
 
 $manifest = @()
@@ -41,4 +42,5 @@ if (-not $soloUsuarios) {
 python -m pip freeze | Out-File dist/instaladores/dependencias.txt -Encoding utf8
 $manifest | ConvertTo-Json | Out-File dist/instaladores/herramientas.json -Encoding utf8
 @{commit=$env:GITHUB_SHA; python=(python --version); runner=$env:ImageVersion; inno=(Get-Item $compilador).VersionInfo.ProductVersion} | ConvertTo-Json | Out-File dist/instaladores/compilacion.json -Encoding utf8
+Copy-Item build/mariadb/mariadb.json dist/instaladores/
 Get-ChildItem dist/instaladores/*.exe | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Out-File dist/instaladores/SHA256SUMS.txt -Encoding ascii

@@ -87,6 +87,11 @@ def iniciar():
         messagebox.showerror('Primer inicio', 'No se pudo preparar la configuración. Comprueba la carpeta seleccionada y que la contraseña no esté vacía y coincida. No se reemplazaron configuraciones existentes.')
         raiz.destroy()
         return 1
+    if '--configurar-mariadb' in sys.argv:
+        from Tools.configurar_mariadb_windows import configurar
+        configurar(raiz)
+        raiz.destroy()
+        return 0
     raiz.destroy()
     os.chdir(destino)
     from main import main

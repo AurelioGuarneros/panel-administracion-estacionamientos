@@ -54,6 +54,16 @@ class database_connection:
                 name_config
             )
 
+            if system() == 'Windows':
+                from Models import mariadb_windows
+                try:
+                    self.connection = mariadb_windows.conectar_lector(configuracion['database'])
+                except Exception as error:
+                    messagebox.showwarning('MariaDB local', mariadb_windows.mensaje_conexion(error))
+                    return
+                if self.connection is not None:
+                    return
+
             from Models.configuracion_respaldos import leer_perfil, asociacion_autorizada, conexion_local
             perfil = leer_perfil(obligatorio=False)
             if perfil and asociacion_autorizada(perfil, configuracion):
@@ -107,8 +117,11 @@ class database_connection:
 
         except pymysql.err.OperationalError as e:
             # Manejo de errores en la conexión
-            messagebox.showwarning(
-                "Error", f"Error al conectarse a la base de datos: {e}")
+            if system() == 'Windows':
+                from Models.mariadb_windows import mensaje_conexion
+                messagebox.showwarning("Error", mensaje_conexion(e))
+            else:
+                messagebox.showwarning("Error", f"Error al conectarse a la base de datos: {e}")
             return None
         except Exception as e:
             messagebox.showwarning("Error", f"Error: {e}")

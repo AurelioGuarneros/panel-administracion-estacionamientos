@@ -46,3 +46,34 @@ Ejecutar "$app/unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 ComprobarDatos
 Ejecutar $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 ComprobarDatos
+
+
+# Instancia efímera dedicada, a partir del mismo ZIP y script incluidos en el instalador.
+$paquete = Join-Path $app 'mariadb/mariadb-10.11.16-winx64.zip'
+$aprovisionar = Join-Path $app 'mariadb/instalar_mariadb.ps1'
+$clave = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
+try {
+    & $aprovisionar -Paquete $paquete -Clave (ConvertTo-SecureString $clave -AsPlainText -Force)
+    $servicio = Get-CimInstance Win32_Service -Filter "Name='PanelMariaDB1011'"
+    if ($servicio.StartMode -ne 'Auto' -or $servicio.State -ne 'Running') { throw 'Servicio local no automático.' }
+    $escuchas = @(Get-NetTCPConnection -OwningProcess $servicio.ProcessId -State Listen)
+    if ($escuchas.Count -ne 1 -or $escuchas[0].LocalAddress -ne '127.0.0.1' -or $escuchas[0].LocalPort -ne 3317) {
+        throw 'MariaDB debe escuchar exclusivamente en el puerto local esperado.'
+    }
+    $env:PANEL_CI_MARIADB_CLAVE = $clave
+    python deployment/windows/prueba_mariadb.py
+    if ($LASTEXITCODE) { throw 'Falló autenticación, permisos o conservación de datos MariaDB.' }
+    Ejecutar $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+    ComprobarDatos
+    $despues = Get-CimInstance Win32_Service -Filter "Name='PanelMariaDB1011'"
+    if ($despues.ProcessId -ne $servicio.ProcessId -or $despues.PathName -ne $servicio.PathName) {
+        throw 'La reinstalación modificó la instancia MariaDB existente.'
+    }
+} catch {
+    $mensaje = $_.Exception.Message -replace '[\r\n]+', ' '
+    Write-Output "::error title=Validación MariaDB::$mensaje"
+    throw
+} finally {
+    Remove-Item Env:PANEL_CI_MARIADB_CLAVE -ErrorAction SilentlyContinue
+    Remove-Variable clave -ErrorAction SilentlyContinue
+}

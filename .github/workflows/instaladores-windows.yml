@@ -25,7 +25,14 @@ jobs:
           if ($proceso.ExitCode -ne 0) { throw 'No se pudo instalar Inno Setup' }
       - name: Compilar y ejecutar pruebas automatizadas
         shell: pwsh
-        run: ./deployment/windows/compilar.ps1
+        run: |
+          try {
+            ./deployment/windows/compilar.ps1
+          } catch {
+            $mensaje = $_.Exception.Message -replace '[\r\n]+', ' '
+            Write-Output "::error title=Compilación Windows::$mensaje"
+            throw
+          }
       - name: Verificar ejecutable e instalación
         shell: pwsh
         run: ./deployment/windows/verificar_instalador.ps1
