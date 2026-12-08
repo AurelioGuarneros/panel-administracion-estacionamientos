@@ -4,7 +4,7 @@ Estado: desarrollo, sin publicación en Releases. Base: `v2026.10.30-recuperacio
 
 ## Descargar e instalar
 
-1. Abre https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/workflows/instaladores-windows.yml y selecciona una ejecución correcta de la rama `desarrollo/instaladores-windows`.
+1. Abre https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/workflows/instaladores-windows.yml y selecciona una ejecución correcta de la rama `desarrollo/instalador-windows-completo`.
 2. En **Artifacts**, descarga `instaladores-windows-prueba-x64` (GitHub puede pedir iniciar sesión). Extrae el ZIP.
 3. Ejecuta **`PanelEstacionamientos-Usuarios-Prueba-Windows-x64.exe`**. Incluye Python y las bibliotecas; no necesita instalar Python, Git ni abrir una terminal. El equipo puede estar sin conexión durante la instalación y el primer inicio.
 4. Elige los accesos directos y abre el panel. Para una instalación nueva, responde **No** a importar configuración y crea y confirma la contraseña local del usuario **Aurelio**. Cancelar no crea la configuración de usuarios.
@@ -41,8 +41,8 @@ El flujo `.github/workflows/instaladores-windows.yml` se ejecuta automáticament
 Desde Linux con GitHub CLI autenticado:
 
 ```bash
-git push origin desarrollo/instaladores-windows
-gh run list --workflow instaladores-windows.yml --branch desarrollo/instaladores-windows
+git push origin desarrollo/instalador-windows-completo
+gh run list --workflow instaladores-windows.yml --branch desarrollo/instalador-windows-completo
 gh run download NUMERO_DE_EJECUCION --name instaladores-windows-prueba-x64 --dir instaladores-prueba
 ```
 

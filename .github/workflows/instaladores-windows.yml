@@ -1,7 +1,7 @@
 name: Instaladores Windows de prueba
 on:
   push:
-    branches: ['desarrollo/instaladores-windows', 'desarrollo/consulta-windows-jorge']
+    branches: ['desarrollo/instaladores-windows', 'desarrollo/consulta-windows-jorge', 'desarrollo/instalador-windows-completo']
   workflow_dispatch:
 permissions:
   contents: read

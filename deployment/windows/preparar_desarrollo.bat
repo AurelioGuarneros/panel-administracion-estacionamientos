@@ -3,7 +3,7 @@ setlocal
 set "PATH=%LocalAppData%\Programs\Python\Python313;%LocalAppData%\Programs\Python\Python313\Scripts;%LocalAppData%\Programs\Git\cmd;%PATH%"
 set "DESTINO=%USERPROFILE%\source\panel-administracion-estacionamientos"
 if exist "%DESTINO%" goto existente
-git clone --branch desarrollo/instaladores-windows https://github.com/AurelioGuarneros/panel-administracion-estacionamientos.git "%DESTINO%"
+git clone --branch desarrollo/instalador-windows-completo https://github.com/AurelioGuarneros/panel-administracion-estacionamientos.git "%DESTINO%"
 if errorlevel 1 goto error
 :existente
 if not exist "%DESTINO%\instalar_windows.bat" goto error
