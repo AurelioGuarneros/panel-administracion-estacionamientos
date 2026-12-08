@@ -27,6 +27,21 @@ import zipfile
 
 
 
+def abrir_correo(cfg):
+    conexion = imaplib.IMAP4_SSL(cfg['host'], cfg['puerto'], timeout=60, ssl_context=ssl.create_default_context())
+    try:
+        conexion.login(cfg['usuario'], cfg['password'])
+        carpeta = cfg['carpeta']
+        if any(c.isspace() or c in '\\"' for c in carpeta):
+            carpeta = '"'+carpeta.replace('\\','\\\\').replace('"','\\"')+'"'
+        estado, _ = conexion.select(carpeta, readonly=True)
+        if estado != 'OK': raise RuntimeError('No se pudo abrir la carpeta de correo.')
+        return conexion
+    except Exception:
+        with contextlib.suppress(Exception): conexion.logout()
+        raise
+
+
 def huella_archivo(ruta):
     huella = hashlib.sha256()
     with Path(ruta).open('rb') as f:
@@ -38,11 +53,15 @@ class ActualizadorRespaldos:
 
     INTERVALO_COMPROBACION = 1800  # 30 minutos
 
-    def __init__(self, config_path=None, directorio=None, perfil=None):
+    def __init__(self, config_path=None, directorio=None, perfil=None, credenciales_activacion=None):
         self.configuracion = DatabaseConfig()
         if config_path is not None:
             self.configuracion.database_config_file = str(config_path)
+        if perfil is None and os.name == 'nt':
+            from Models.recuperacion_windows import perfil_recuperacion
+            perfil = perfil_recuperacion(self.configuracion.database_config_file)
         self.perfil = perfil if perfil is not None else leer_perfil(obligatorio=False)
+        self.credenciales_activacion = credenciales_activacion
 
         self.directorio = (
             Path.home()
@@ -291,18 +310,7 @@ class ActualizadorRespaldos:
         if not perfil:
             raise ValueError('Configura el perfil local de recuperación antes de consultar el correo.')
         cfg = perfil['imap']
-        conexion = imaplib.IMAP4_SSL(cfg['host'], cfg['puerto'], timeout=60, ssl_context=ssl.create_default_context())
-        try:
-            conexion.login(cfg['usuario'], cfg['password'])
-            carpeta = cfg['carpeta']
-            if any(c.isspace() or c in '\\"' for c in carpeta):
-                carpeta = '"'+carpeta.replace('\\','\\\\').replace('"','\\"')+'"'
-            estado, _ = conexion.select(carpeta, readonly=True)
-            if estado != 'OK': raise RuntimeError('No se pudo abrir la carpeta de correo.')
-            return conexion
-        except Exception:
-            with contextlib.suppress(Exception): conexion.logout()
-            raise
+        return abrir_correo(cfg)
 
     def consultar_respaldos_correo(self):
         resultados = {}
@@ -470,9 +478,17 @@ class ActualizadorRespaldos:
         sha256 = sha256 or calculada
         if not preparado or str(preparado['uid']) != str(uid) or preparado['base_temporal'] != 'panel_stage_'+base:
             raise RuntimeError('No existe preparación validada para ese respaldo.')
-        proceso = subprocess.run(['sudo','-n','/usr/local/sbin/panel-activar-seguro',base,sha256],
-                                 capture_output=True,text=True,timeout=600)
-        if proceso.returncode: raise RuntimeError('El auxiliar rechazó la activación. Revisa la instalación o el resguardo local.')
+        if 'puerto' in self.perfil['mariadb']:
+            from Models.activacion_windows import activar
+            from Models.mariadb_windows import conexion
+            if not self.credenciales_activacion:
+                raise RuntimeError('Se requiere autorización administrativa para activar la base.')
+            with conexion(self.perfil['mariadb']['puerto'], *self.credenciales_activacion, autocommit=True) as admin:
+                activar(admin, base, sha256)
+        else:
+            proceso = subprocess.run(['sudo','-n','/usr/local/sbin/panel-activar-seguro',base,sha256],
+                                     capture_output=True,text=True,timeout=600)
+            if proceso.returncode: raise RuntimeError('El auxiliar rechazó la activación. Revisa la instalación o el resguardo local.')
         self.registrar_importacion(nombre,uid,archivo)
         return 'Base activada y verificada'
 
@@ -504,7 +520,13 @@ class ActualizadorRespaldos:
                 cursor.execute('SET SESSION foreign_key_checks=0')
                 for sql in sql_validado(archivo,base): cursor.execute(sql)
                 cursor.execute('SET SESSION foreign_key_checks=1')
-            verificar_integridad(conexion,temporal)
+            if 'puerto' in perfil['mariadb']:
+                with conexion.cursor() as cursor:
+                    cursor.execute('SELECT @@lower_case_table_names')
+                    plegar = bool(cursor.fetchone()[0])
+                verificar_integridad(conexion, temporal, ignorar_mayusculas=plegar)
+            else:
+                verificar_integridad(conexion,temporal)
             if huella_archivo(archivo) != calculada: raise ValueError('El ZIP cambió durante la restauración.')
         finally:
             conexion.close()
@@ -513,7 +535,16 @@ class ActualizadorRespaldos:
     def actualizar_estacion(self, nombre):
         from Models.bloqueo_respaldos import bloqueo
         with bloqueo(self.directorio/'actualizacion.lock'):
-            return self._actualizar_estacion(nombre)
+            if 'puerto' not in (self.perfil or {}).get('mariadb', {}):
+                return self._actualizar_estacion(nombre)
+            import pymysql
+            base = next(e['database'] for e in self.listar_estacionamientos() if e['nombre'] == nombre)
+            with pymysql.connect(**conexion_local(self.perfil, 'importador')) as guardia:
+                with guardia.cursor() as cursor:
+                    cursor.execute('SELECT GET_LOCK(%s, 0)', ('panel-importacion:' + base.lower(),))
+                    if cursor.fetchone()[0] != 1:
+                        raise RuntimeError('Hay otra importación en curso.')
+                return self._actualizar_estacion(nombre)
 
     def _actualizar_estacion(self, nombre):
         respaldo = self.descargar_respaldo(nombre)

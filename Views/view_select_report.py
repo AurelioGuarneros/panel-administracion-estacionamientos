@@ -114,6 +114,12 @@ class View_Report:
         ttk.Label(encabezado, text=f"Usuario: {self.user_name}").grid(
             row=1, column=0, sticky="w", pady=(3, 0))
 
+        if getattr(self.query.data_base, 'lector_local_windows', False) is True:
+            corte = self.query.data_base.execute_query('SELECT MAX(FechaIni) FROM Cortes')
+            valor = corte[0][0] if corte else None
+            ttk.Label(encabezado, text=f'Último corte disponible: {valor or "sin fecha registrada"}').grid(
+                row=2, column=0, sticky='w', pady=(3, 0))
+
         seccion_botones = ttk.LabelFrame(
             self.panel_report, text="Selecciona la función que deseas abrir", padding=12)
         seccion_botones.grid(row=1, column=0, sticky="nsew", padx=8, pady=8)

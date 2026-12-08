@@ -38,6 +38,7 @@ class database_connection:
 
         # Inicializa el objeto de conexión a la base de datos
         self.connection = None
+        self.lector_local_windows = False
 
         # Inicializa el objeto del cursor de la conexión
         self.cursor = None
@@ -62,6 +63,7 @@ class database_connection:
                     messagebox.showwarning('MariaDB local', mariadb_windows.mensaje_conexion(error))
                     return
                 if self.connection is not None:
+                    self.lector_local_windows = True
                     return
 
             from Models.configuracion_respaldos import leer_perfil, asociacion_autorizada, conexion_local

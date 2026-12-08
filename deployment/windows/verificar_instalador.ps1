@@ -63,6 +63,10 @@ try {
     $env:PANEL_CI_MARIADB_CLAVE = $clave
     python deployment/windows/prueba_mariadb.py
     if ($LASTEXITCODE) { throw 'Falló autenticación, permisos o conservación de datos MariaDB.' }
+    python deployment/windows/prueba_recuperacion.py --preparar
+    if ($LASTEXITCODE) { throw 'Falló la recuperación IMAP, la activación o el reporte XLSX.' }
+    $archivosEstado = Get-ChildItem (Join-Path $datos 'estado') -Recurse -File
+    foreach ($archivo in $archivosEstado) { $originales[$archivo.FullName] = (Get-FileHash $archivo.FullName).Hash }
     $ini = Join-Path $env:ProgramFiles 'PanelMariaDB1011/datos/my.ini'
     $hashIni = (Get-FileHash -LiteralPath $ini).Hash
     Ejecutar $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
@@ -74,6 +78,18 @@ try {
     if ($despues.ProcessId -ne $servicio.ProcessId -or $despues.PathName -ne $servicio.PathName) {
         throw 'La reinstalación modificó la instancia MariaDB existente.'
     }
+    python deployment/windows/prueba_recuperacion.py 3317
+    if ($LASTEXITCODE) { throw 'No se conservó la base recuperada.' }
+
+    # Cambiar exclusivamente la instancia efímera de CI al puerto habitual existente.
+    if (Get-NetTCPConnection -LocalPort 3306 -State Listen -ErrorAction SilentlyContinue) {
+        throw 'Puerto 3306 ocupado en CI.'
+    }
+    Stop-Service PanelMariaDB1011
+    (Get-Content -LiteralPath $ini) -replace '^port=3317$', 'port=3306' | Set-Content -LiteralPath $ini -Encoding ASCII
+    Start-Service PanelMariaDB1011
+    python deployment/windows/prueba_recuperacion.py 3306
+    if ($LASTEXITCODE) { throw 'Falló la consulta a una instancia en el puerto 3306.' }
 } catch {
     $mensaje = $_.Exception.Message -replace '[\r\n]+', ' '
     Write-Output "::error title=Validación MariaDB::$mensaje"

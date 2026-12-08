@@ -138,20 +138,26 @@ class Tools:
         pdf_file = f'{excel_file[:-5]}.pdf'
         # Detecta el sistema operativo
         if platform.system() == "Windows":
-            # Importa el módulo win32com.client para trabajar con Excel en Windows
-            import win32com.client
-            # Crea una instancia de Excel
-            excel = win32com.client.Dispatch("Excel.Application")
-            # Hace que Excel no sea visible para el usuario
-            excel.Visible = False
-            # Abre el archivo de Excel
-            workbook = excel.Workbooks.Open(os.path.abspath(excel_file))
-            # Exporta el archivo a PDF
-            workbook.ExportAsFixedFormat(0, os.path.abspath(pdf_file))
-            # Cierra el archivo sin guardar cambios
-            workbook.Close(False)
-            # Cierra Excel
-            excel.Quit()
+            from tkinter import messagebox
+
+            excel = workbook = None
+            try:
+                import win32com.client
+                excel = win32com.client.DispatchEx("Excel.Application")
+                excel.Visible = False
+                workbook = excel.Workbooks.Open(os.path.abspath(excel_file))
+                workbook.ExportAsFixedFormat(0, os.path.abspath(pdf_file))
+            except Exception:
+                messagebox.showwarning(
+                    'Reporte PDF',
+                    'El archivo XLSX quedó guardado. Para generar el PDF se requiere Excel de escritorio operativo.')
+            finally:
+                try:
+                    if workbook is not None:
+                        workbook.Close(False)
+                finally:
+                    if excel is not None:
+                        excel.Quit()
 
         elif platform.system() == "Linux":
             # Importa el módulo subprocess para trabajar con Excel en Linux

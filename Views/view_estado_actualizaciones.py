@@ -1,6 +1,7 @@
 """Estado local y actualización explícita en segundo plano, solo para administradores."""
 import tkinter as tk
 from tkinter import ttk, messagebox
+import os
 import queue
 import threading
 
@@ -69,6 +70,10 @@ class ViewEstadoActualizaciones:
         botones.grid(row=5, column=0, sticky='ew', padx=10, pady=6)
         ttk.Button(botones, text='Refrescar registro local', command=self.refrescar).pack(side='left')
         self.acciones = []
+        if os.name == 'nt':
+            boton = ttk.Button(botones, text='Configurar correo', command=self.configurar_correo_windows)
+            boton.pack(side='left', padx=3)
+            self.acciones.append(boton)
         for texto, importar, todos in (('Consultar y descargar ZIP', False, True),
                                       ('Importar seleccionado', True, False),
                                       ('Descargar e importar todos', True, True)):
@@ -126,7 +131,38 @@ class ViewEstadoActualizaciones:
         else:
             self.window.destroy()
 
+    def configurar_correo_windows(self):
+        from Tools.configurar_imap_windows import configurar
+        configurar(self.window)
+
+    def pedir_activacion_windows(self, objetivo):
+        from tkinter import simpledialog
+        if not messagebox.askyesno(
+            'Activar base de consulta',
+            f'¿Autorizas activar un respaldo validado para {objetivo}? '
+            'Las tablas anteriores se conservarán en un esquema de resguardo.',
+            parent=self.window,
+        ):
+            return None
+        usuario = simpledialog.askstring('MariaDB', 'Usuario autorizado para activar bases:',
+                                        initialvalue='root', parent=self.window)
+        if not usuario:
+            return None
+        clave = simpledialog.askstring('MariaDB', 'Contraseña (solo para esta operación):',
+                                      show='*', parent=self.window)
+        return (usuario, clave) if clave is not None else None
+
     def solicitar_clave_correo(self):
+        if os.name == 'nt':
+            from Models.recuperacion_windows import ruta_correo
+            from Models.mariadb_windows import ruta_perfil
+            if not ruta_correo().is_file():
+                self.configurar_correo_windows()
+            if not ruta_perfil().is_file():
+                messagebox.showerror('MariaDB local', 'Abre Configurar MariaDB local desde el menú Inicio.', parent=self.window)
+                return False
+            return ruta_correo().is_file()
+
         from tkinter import simpledialog
         import json
         import os
@@ -190,13 +226,20 @@ class ViewEstadoActualizaciones:
         seleccion = self.tabla.selection()
         nombre = None if todos else (self.registros[int(seleccion[0])]['nombre'] if seleccion else None)
         if not todos and not nombre: return
+        credenciales = None
+        if os.name == 'nt' and importar:
+            credenciales = self.pedir_activacion_windows('todos los estacionamientos autorizados' if todos else nombre)
+            if credenciales is None:
+                return
         self.ocupado = True
         for boton in self.acciones: boton.configure(state='disabled')
         self.aviso.configure(text='Procesando respaldos. Cada estación conserva su base anterior hasta validar y activar la nueva.')
         def trabajar():
             try:
                 from actualizador_respaldos import ActualizadorRespaldos
-                servicio = ActualizadorRespaldos(config_path=self.modelo.catalogo.ruta, directorio=self.modelo.ruta.parent)
+                opciones = {'credenciales_activacion': credenciales} if credenciales is not None else {}
+                servicio = ActualizadorRespaldos(config_path=self.modelo.catalogo.ruta,
+                                                directorio=self.modelo.ruta.parent, **opciones)
                 if todos:
                     resultado = servicio.ejecutar_todos(importar=importar)
                 else:

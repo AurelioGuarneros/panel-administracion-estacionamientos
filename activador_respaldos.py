@@ -25,10 +25,16 @@ def validar_nombre(nombre):
     return nombre
 
 
-def validar_base_temporal(conexion, base):
+def nombre_tabla(nombre, ignorar_mayusculas):
+    if ignorar_mayusculas:
+        return next((tabla for tabla in TABLAS_OBLIGATORIAS if tabla.lower() == nombre.lower()), nombre)
+    return nombre
+
+
+def validar_base_temporal(conexion, base, *, ignorar_mayusculas=False, permitir_activa=False):
     validar_nombre(base)
 
-    if not base.startswith("panel_stage_db_"):
+    if not (base.startswith("panel_stage_db_") or permitir_activa and base.startswith("db_")):
         raise ValueError(
             "Solo se permite validar bases temporales del Panel"
         )
@@ -41,7 +47,7 @@ def validar_base_temporal(conexion, base):
               AND TABLE_TYPE = 'BASE TABLE'
         """, (base,))
 
-        tablas = {fila[0] for fila in cursor.fetchall()}
+        tablas = {nombre_tabla(fila[0], ignorar_mayusculas) for fila in cursor.fetchall()}
 
         faltantes = TABLAS_OBLIGATORIAS - tablas
 
@@ -57,7 +63,7 @@ def validar_base_temporal(conexion, base):
               AND REFERENCED_TABLE_NAME IS NOT NULL
         """, (base,))
 
-        relaciones = set(cursor.fetchall())
+        relaciones = {tuple(nombre_tabla(t, ignorar_mayusculas) for t in par) for par in cursor.fetchall()}
 
         faltantes = RELACIONES_OBLIGATORIAS - relaciones
 
@@ -93,9 +99,9 @@ def validar_base_temporal(conexion, base):
     }
 
 
-def verificar_integridad(conexion, base):
+def verificar_integridad(conexion, base, *, ignorar_mayusculas=False, permitir_activa=False):
     """Comprueba datos y relaciones sin modificar las tablas."""
-    validar_base_temporal(conexion, base)
+    validar_base_temporal(conexion, base, ignorar_mayusculas=ignorar_mayusculas, permitir_activa=permitir_activa)
 
     relaciones = (
         ("PagosPens", "Pensionados"),
@@ -139,7 +145,9 @@ def verificar_integridad(conexion, base):
             huerfanos = cursor.fetchone()[0]
             if huerfanos:
                 excepcion = (base == 'panel_stage_db_ciudad_mendoza'
-                             and tabla == 'MovsUsuarios' and principal == 'Usuarios'
+                             or permitir_activa and base == 'db_ciudad_mendoza')
+                excepcion = (excepcion and nombre_tabla(tabla, ignorar_mayusculas) == 'MovsUsuarios'
+                             and nombre_tabla(principal, ignorar_mayusculas) == 'Usuarios'
                              and columnas == [('Idusuario', 'Id_usuario')])
                 if excepcion:
                     cursor.execute(f"""SELECT h.Idusuario, COUNT(*) FROM `{base}`.`MovsUsuarios` h
@@ -152,7 +160,8 @@ def verificar_integridad(conexion, base):
 
         for tabla, principal in relaciones:
             if not any(
-                fila[0] == tabla and fila[2] == principal
+                nombre_tabla(fila[0], ignorar_mayusculas) == tabla
+                and nombre_tabla(fila[2], ignorar_mayusculas) == principal
                 for fila in claves
             ):
                 raise RuntimeError(

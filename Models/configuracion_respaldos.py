@@ -38,7 +38,10 @@ def leer_perfil(ruta=None, obligatorio=True):
 
 
 def conexion_local(perfil, rol, **otros):
-    return dict(unix_socket=perfil['mariadb']['socket'], **perfil['mariadb'][rol],
+    bd = perfil['mariadb']
+    destino = (dict(host='127.0.0.1', port=bd['puerto']) if 'puerto' in bd
+               else dict(unix_socket=bd['socket']))
+    return dict(**destino, **bd[rol],
                 charset='utf8mb4', local_infile=False, connect_timeout=15,
                 read_timeout=300, write_timeout=300, **otros)
 
