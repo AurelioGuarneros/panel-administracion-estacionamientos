@@ -1,6 +1,5 @@
 from Controller.controller_select_conection import Controller_Select_Conection
 from Tools.proyect_tools import Tools
-from Config.config_database import DatabaseConfig
 
 import tkinter as tk
 from tkinter import ttk
@@ -20,7 +19,7 @@ class View_Conect:
 
     def __init__(self,
                  user_name=None,
-                 reportes=None):
+                 reportes=None, permiso=None):
         """
         La clase Conect se encarga de crear una ventana para seleccionar una conexión.
         Permite al usuario seleccionar una conexión de una lista desplegable y conectarla mediante un botón.
@@ -34,6 +33,7 @@ class View_Conect:
         :return:
             - None
         """
+        self.permiso = permiso
         self.user_name = user_name
         self.reportes = reportes
         # Crea la ventana principal
@@ -54,10 +54,9 @@ class View_Conect:
         # Configura la columna principal del panel para que use todo el espacio disponible
         self.panel_connect.columnconfigure(0, weight=1)
 
-        # Crea las instancias de las clases Tools() y Controller_Select_Conection()
+        # Crea las instancias de las clases Tools() y Controller_Select_Conection(permiso=permiso)
         self.tools_instance = Tools()
-        self.select_controller = Controller_Select_Conection()
-        self.db_config = DatabaseConfig()
+        self.select_controller = Controller_Select_Conection(permiso=permiso)
 
         # Crea las variables para los iconos e imagenes
         logo = self.tools_instance.read_path_config_file('images', 'logo_pase')
@@ -80,6 +79,10 @@ class View_Conect:
 
         # Llama a la función interface() que configura la interfaz gráfica
         self.interface()
+
+        # El administrador accede al catálogo local antes de cualquier reporte.
+        if self.permiso == 'admin':
+            self.panel_connect.after_idle(self.abrir_administracion)
 
         # Inicia el loop principal de la ventana
         self.panel_connect.mainloop()
@@ -136,7 +139,7 @@ class View_Conect:
         self.lista_desplegable_opciones.grid(
             row=1, column=0, padx=5, pady=5, sticky=tk.NSEW)
         self.lista_desplegable_opciones.configure(foreground="black")
-        self.lista_desplegable_opciones.current(0)
+
 
         # Se crea un Label Frame para la sección de los botones
         seccion_botones = ttk.LabelFrame(self.panel_connect, text='')
@@ -144,21 +147,45 @@ class View_Conect:
 
         # Se crea un botón para conectarse a la opción seleccionada
         self.boton_seleccionar = ttk.Button(seccion_botones, text='Cargar información',
-                                            command=lambda: {
-                                                # Se deshabilitan los botones mientras se realiza la conexión
-                                                self.desactivar(),
-
-                                                # Se llama al método conectar del objeto select_controller con la opción seleccionada
-                                                self.select_controller.conectar(
-                                                    estacionamiento=str(
-                                                        self.variable_estacionamiento.get()),
-                                                    user_name=self.user_name,
-                                                    reportes=self.reportes),
-                                                # Se habilitan de nuevo los botones
-                                                self.activar(),
-                                            })
+                                            command=self.cargar_informacion)
 
         self.boton_seleccionar.grid(row=0, column=0, padx=5, pady=5)
+        self.estado_catalogo = ttk.Label(seccion_botones, text='')
+        self.estado_catalogo.grid(row=1, column=0)
+        if self.permiso == 'admin':
+            ttk.Button(seccion_botones, text='Administrar estacionamientos', command=self.abrir_administracion).grid(row=2, column=0, pady=5)
+            ttk.Label(seccion_botones, text='Administrar estacionamientos usa el archivo local.\nCargar información conecta a MariaDB.').grid(row=3, column=0, padx=5, pady=5)
+        self.actualizar_estacionamientos()
+
+    def actualizar_estacionamientos(self, propagar_error=False):
+        anterior = self.variable_estacionamiento.get()
+        _, self.opciones_conexiones = self.select_controller.get_db_list(propagar_error=propagar_error)
+        self.lista_desplegable_opciones.configure(values=self.opciones_conexiones)
+        self.variable_estacionamiento.set(anterior if anterior in self.opciones_conexiones else (self.opciones_conexiones[0] if self.opciones_conexiones else ''))
+        self.lista_desplegable_opciones.configure(state='readonly' if self.opciones_conexiones else 'disabled')
+        self.boton_seleccionar.configure(state='normal' if self.opciones_conexiones else 'disabled')
+        self.estado_catalogo.configure(text='' if self.opciones_conexiones else 'No hay estacionamientos activos.')
+
+    def abrir_administracion(self):
+        from tkinter import messagebox
+        try:
+            ventana = getattr(self, 'admin_estacionamientos', None)
+            if ventana is not None and ventana.window.winfo_exists():
+                ventana.window.lift()
+                return
+            self.admin_estacionamientos = self.select_controller.abrir_administracion(self.panel_connect, lambda: self.actualizar_estacionamientos(propagar_error=True))
+        except (PermissionError, ValueError, OSError):
+            messagebox.showerror('Administración', 'No se pudo abrir la administración.')
+
+    def cargar_informacion(self):
+        if not self.variable_estacionamiento.get():
+            return
+        self.desactivar()
+        try:
+            self.select_controller.conectar(self.variable_estacionamiento.get(), self.user_name, self.reportes)
+        finally:
+            self.activar()
+
 
 
 
@@ -205,7 +232,7 @@ class View_Conect:
             - None
         """
         self.panel_connect.deiconify()
-        self.boton_seleccionar.config(state="normal")
+        self.actualizar_estacionamientos()
 
     def desconectar(self):
         """

@@ -41,3 +41,20 @@ dist/
 
 # Bases de datos locales
 /db/DB/db_base.sql
+
+# Entorno de integracion
+.venv_integracion/
+
+# Copias locales de desarrollo
+*.antes_*
+*.respaldo
+*.paso21
+*_respaldo_*.json
+
+# Archivos comprimidos de respaldo
+*.tar.gz
+*.sha256
+
+# Temporales de pruebas
+/tests/tmp*/
+/tests/.tmp*/

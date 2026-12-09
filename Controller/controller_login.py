@@ -92,6 +92,7 @@ class ControllerLogin:
                     # Si el usuario tiene permisos de administrador, mostrar la vista de conexión.
                     elif user_data['Permits'] == 'admin':
                         View_Conect(
+                            permiso=user_data['Permits'],
                             user_name=user_data['Name'],
                             reportes=user_data['Reportes'])
 

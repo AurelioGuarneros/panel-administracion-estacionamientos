@@ -3,8 +3,7 @@ from Views.view_crud_usuarios_reportes import View_CRUD_usuarios
 from Tools.proyect_tools import Tools
 
 from tkinter import messagebox
-import json
-import tkinter as tk
+from Models.estacionamientos_config import EstacionamientosConfig, exigir_admin
 
 
 class Controller_Select_Conection:
@@ -12,15 +11,21 @@ class Controller_Select_Conection:
     Controlador para seleccionar la conexión a una base de datos.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, permiso=None, config_path=None) -> None:
         """
         Constructor de la clase. Crea la ventana principal para la selección de la conexión.
 
         :return: None
         """
-        self.tools_instance = Tools()
-        self.database_config_file = self.tools_instance.read_path_config_file(
-            'config_files', "database_config_file")
+        self.permiso = permiso
+        if config_path is None:
+            config_path = Tools().read_path_config_file('config_files', 'database_config_file')
+        self.config = EstacionamientosConfig(config_path, permiso)
+
+    def abrir_administracion(self, parent, on_change):
+        exigir_admin(self.permiso)
+        from Views.view_admin_estacionamientos import ViewAdminEstacionamientos
+        return ViewAdminEstacionamientos(parent, self.config, on_change, self.permiso)
 
     def conectar(self, estacionamiento: str, user_name: str, reportes: dict) -> None:
         """
@@ -41,7 +46,7 @@ class Controller_Select_Conection:
             self.reportes: dict = reportes
 
             # Asigna la configuración de conexión correspondiente según el estacionamiento seleccionado
-            if self.estacionamiento == 'Seleccione una conexión':
+            if self.estacionamiento not in [r['name_config'] for r in self.config.activos()]:
                 raise TypeError('Selecciona una conexión.')
 
             print(f'Conectando a -> {self.estacionamiento}')
@@ -54,36 +59,21 @@ class Controller_Select_Conection:
         except Exception as e:
             messagebox.showwarning("Error", f"{e}")
 
-    def get_db_list(self):
+    def get_db_list(self, propagar_error=False):
         """
         Obtiene la lista de bases de datos disponibles y sus nombres de conexiones desde el archivo de configuración.
 
         :return: tuple[list, list] or None: Una tupla que contiene dos listas, la primera con las bases de datos y la segunda con los nombres de conexiones, o None si hay un error.
         """
         try:
-            with open(self.database_config_file, "r", encoding='utf-8') as f:
-                data = json.load(f)
-
-            # Obtiene la lista de las bases de datos seleccionada
-            db_list = []
-            db_name_conections = []
-            for config in data["settings"]:
-                if len(config["name_config"]) > 0 and config.get("activo", True):
-                    if config["name_config"] == "Admin":
-                        pass
-                    else:
-                        db_name_conections.append(config["name_config"])
-
-                    if config["database"] == "db_test":
-                        pass
-                    else:
-                        db_list.append(config["database"])
-            else:
-                return db_list, db_name_conections
-
-        except ValueError as e:
-            # Si se lanza una excepción ValueError, muestra un mensaje de error
-            tk.messagebox.showerror('Error', f'Error: {e}')
+            registros = self.config.activos()
+            return ([r['database'] for r in registros if r['database'] != 'db_test'],
+                    [r['name_config'] for r in registros])
+        except (OSError, ValueError):
+            if propagar_error:
+                raise
+            messagebox.showerror('Error', 'No se pudo leer la configuración de estacionamientos.')
+            return [], []
 
     def view_usuarios(self, user_name: str) -> None:
         """
