@@ -1,0 +1,12 @@
+PyMySQL
+Pillow
+tkcalendar
+ttkthemes
+XlsxWriter
+openpyxl
+pycryptodome
+python-dateutil
+requests
+
+pywin32; sys_platform == "win32"
+tzdata; sys_platform == "win32"

@@ -1,0 +1,70 @@
+# Secretos y configuraciones locales
+.env
+.env.*
+!.env.example
+**/database_connection_configuration.json
+**/user_settings.json
+**/system_settings.json
+**/path_files_settings.json
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*secrets*.json
+# Datos recibidos y respaldos
+*.sql.gz
+*.sql.zip
+*.dump
+*.bak
+*.backup
+backups/
+respaldos/
+downloads/
+# Python y entornos
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+# Paquetes locales
+build/
+dist/
+*.spec
+*.exe
+*.msi
+# Historial ajeno y herramientas
+.DS_Store
+.idea/
+.vscode/
+
+# Bases de datos locales
+/db/DB/db_base.sql
+
+# Material exclusivo de la instalación local
+/recuperacion_publicacion/
+/Panel-Administracion-codigo-sin-credenciales/
+/Tools/a.txt
+/respaldo_codigo_*/
+*.antes*
+*.respaldo
+*.sql
+*.sqlite3
+*.sqlite3-*
+*.zip
+*.tar.gz
+/Reporte_*
+/estado_gui_*/
+/gui_aislada_*/
+
+# Perfil privado de recuperación
+**/recuperacion.json
+**/importador_temporal.cnf
+
+# Especificación versionada del paquete Windows
+!deployment/windows/panel.spec
+
+# Entornos e instaladores locales
+.venv*/
+*.deb
