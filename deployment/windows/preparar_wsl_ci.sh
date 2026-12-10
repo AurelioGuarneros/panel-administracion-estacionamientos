@@ -4,7 +4,8 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y "$1" mariadb-server
-service mariadb start
+printf '[mariadbd]\nskip-networking\n' > /etc/mysql/mariadb.conf.d/90-panel-socket.cnf
+service mariadb restart
 mariadb-admin ping --silent
 useradd --create-home --shell /bin/bash panelci
 install -d -o panelci -g panelci -m700 /home/panelci/.config /home/panelci/.config/panel-estacionamientos

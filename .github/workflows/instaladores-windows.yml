@@ -109,8 +109,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           wsl.exe --install --web-download --distribution Ubuntu-24.04 --no-launch
-          wsl.exe --set-version Ubuntu-24.04 2
-          wsl.exe --list --verbose
+          $distros = (wsl.exe --list --verbose | Out-String) -replace '\x00', ''
+          Write-Host $distros
+          if ($distros -notmatch '(?m)Ubuntu-24[.]04[^\r\n]+\s2\s*$') {
+            throw 'La distribución no está registrada como WSL2.'
+          }
+          wsl.exe -d Ubuntu-24.04 -u root --exec /usr/bin/true
           $archivo = Get-ChildItem dist/backend-wsl/*.deb | Select-Object -First 1
           $rutaDeb = wsl.exe -d Ubuntu-24.04 -u root --exec /usr/bin/wslpath -a $archivo.FullName
           $rutaScript = wsl.exe -d Ubuntu-24.04 -u root --exec /usr/bin/wslpath -a (Resolve-Path deployment/windows/preparar_wsl_ci.sh).Path
