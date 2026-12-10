@@ -1,4 +1,4 @@
-﻿#define AppVersion "2026.12.9.1"
+﻿#define AppVersion "2026.12.10.1"
 [Setup]
 AppId={{B90698E9-7720-4EA6-9852-154697F99858}
 AppName=Panel de Administración de Estacionamientos
@@ -27,6 +27,7 @@ Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; Fl
 Source: "..\..\dist\PanelEstacionamientos\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{group}\Panel de Estacionamientos"; Filename: "{app}\PanelEstacionamientos.exe"
+Name: "{group}\Configurar recuperación de respaldos (WSL2)"; Filename: "{app}\PanelEstacionamientos.exe"; Parameters: "--configurar-recuperacion-wsl"
 Name: "{group}\Carpeta de datos y registros"; Filename: "{localappdata}\PanelEstacionamientos\datos"
 Name: "{group}\Desinstalar Panel"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Panel de Estacionamientos"; Filename: "{app}\PanelEstacionamientos.exe"; Tasks: desktopicon

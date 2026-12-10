@@ -134,7 +134,7 @@ class RecuperacionTests(unittest.TestCase):
     def test_importacion_temporal_usa_solo_pymysql_y_conserva_nombre(self):
         respaldo=self.respaldo()
         conexion=MagicMock();cursor=conexion.cursor.return_value.__enter__.return_value
-        cursor.fetchone.return_value=(0,)
+        cursor.fetchone.side_effect=[(1,), (0,)]
         with patch('pymysql.connect',return_value=conexion) as conectar, patch('actualizador_respaldos.verificar_integridad') as verificar, patch('subprocess.Popen',side_effect=AssertionError('No ejecutar cliente SQL')):
             self.servicio.restaurar_temporal('PV ficticio',archivo_exacto=respaldo['archivo'])
         consultas=[c.args[0] for c in cursor.execute.call_args_list]
@@ -152,7 +152,7 @@ class RecuperacionTests(unittest.TestCase):
 
     def test_temporal_ocupada_se_conserva(self):
         respaldo=self.respaldo();conexion=MagicMock()
-        cursor=conexion.cursor.return_value.__enter__.return_value;cursor.fetchone.return_value=(7,)
+        cursor=conexion.cursor.return_value.__enter__.return_value;cursor.fetchone.side_effect=[(1,), (7,)]
         with patch('pymysql.connect',return_value=conexion), patch('actualizador_respaldos.verificar_integridad') as verificar:
             with self.assertRaisesRegex(RuntimeError,'ocupada'):
                 self.servicio.restaurar_temporal('PV ficticio',archivo_exacto=respaldo['archivo'])

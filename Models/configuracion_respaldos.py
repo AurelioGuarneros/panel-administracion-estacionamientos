@@ -9,13 +9,31 @@ def ruta_perfil():
     return Path.home() / '.config/panel-estacionamientos/recuperacion.json'
 
 
+def ruta_vinculo_wsl():
+    return ruta_perfil().with_name('recuperacion-wsl.json')
+
+
+def leer_perfil_wsl(distribucion):
+    from Models.transporte_wsl import ejecutar_wsl
+    comando = ejecutar_wsl(distribucion, '/usr/bin/panel-estacionamientos-recuperacion', 'perfil')
+    datos = validar_perfil(json.loads(comando.stdout))
+    datos['_distribucion_wsl'] = distribucion
+    return datos
+
+
 def leer_perfil(ruta=None, obligatorio=True):
+    if ruta is None and os.name == 'nt' and ruta_vinculo_wsl().exists():
+        vinculo = json.loads(ruta_vinculo_wsl().read_text(encoding='utf-8'))
+        return leer_perfil_wsl(vinculo['distribucion'])
     ruta = Path(ruta) if ruta else ruta_perfil()
     if not ruta.exists() and not obligatorio: return None
     if os.name != 'nt' and ruta.stat().st_mode & 0o077:
         raise ValueError('El perfil de recuperación requiere permisos 0600.')
-    datos = json.loads(ruta.read_text(encoding='utf-8'))
-    if datos.get('version') != 1: raise ValueError('Perfil incompatible.')
+    return validar_perfil(json.loads(ruta.read_text(encoding='utf-8')))
+
+
+def validar_perfil(datos):
+    if '_distribucion_wsl' in datos or datos.get('version') != 1: raise ValueError('Perfil incompatible.')
     imap = datos['imap']
     if not all(isinstance(imap.get(k),str) and imap[k] for k in ('host','usuario','password','carpeta')):
         raise ValueError('Configuración de correo incompleta.')
@@ -41,6 +59,15 @@ def conexion_local(perfil, rol, **otros):
     return dict(unix_socket=perfil['mariadb']['socket'], **perfil['mariadb'][rol],
                 charset='utf8mb4', local_infile=False, connect_timeout=15,
                 read_timeout=300, write_timeout=300, **otros)
+
+
+def conectar_local(perfil, rol, **otros):
+    import pymysql
+    opciones = conexion_local(perfil, rol, **otros)
+    if '_distribucion_wsl' in perfil:
+        from Models.transporte_wsl import conectar_wsl
+        return conectar_wsl(perfil, opciones)
+    return pymysql.connect(**opciones)
 
 
 def asociacion_autorizada(perfil, registro):

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/python3 -I /usr/lib/panel-estacionamientos/recuperacion/deployment/trixie/panel-activar-seguro.pyc "$@"

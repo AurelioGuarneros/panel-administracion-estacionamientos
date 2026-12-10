@@ -12,11 +12,12 @@ from Models.configuracion_respaldos import ruta_perfil, leer_perfil
 from Tools.catalogo_inicial import validar_catalogo
 
 
-def configurar(raiz=None, destino=None, entrada=input, clave=getpass.getpass):
+def configurar(raiz=None, destino=None, entrada=input, clave=getpass.getpass, catalogo=None):
     raiz = Path(raiz) if raiz else Path(__file__).resolve().parents[1]
     destino = Path(destino) if destino else ruta_perfil()
     if destino.exists(): raise FileExistsError('El perfil ya existe; se conserva sin cambios.')
-    datos = json.loads((raiz / 'Config/config_files/database_connection_configuration.json').read_text(encoding='utf-8'))
+    catalogo = Path(catalogo) if catalogo else raiz / 'Config/config_files/database_connection_configuration.json'
+    datos = json.loads(catalogo.read_text(encoding='utf-8'))
     estaciones = [r for r in datos['settings'] if r['name_config'] != 'Admin']
     # Aplicar las mismas reglas de identidad pública sin copiar conexiones privadas.
     publico = {'version':1,'settings':[], 'estacionamientos_eliminados':[]}

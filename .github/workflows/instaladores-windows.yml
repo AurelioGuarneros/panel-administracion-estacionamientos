@@ -72,9 +72,8 @@ jobs:
           docker run --rm -e GITHUB_SHA -e DEBIAN_FRONTEND=noninteractive \
             -v "$GITHUB_WORKSPACE:/src" -w /src "${{ matrix.imagen }}" bash -ec '
               apt-get update
-              apt-get install -y --no-install-recommends python3-venv python3-tk ${{ matrix.libpython }} binutils ca-certificates libx11-6 xvfb xauth
-              bash deployment/linux/compilar.sh
-              bash deployment/linux/verificar.sh
+              apt-get install -y --no-install-recommends python3-venv python3-tk ${{ matrix.libpython }} binutils ca-certificates libx11-6 xvfb xauth mariadb-server python3-pymysql sudo socat
+              bash deployment/linux/compilar.sh --verificar
             '
       - name: Publicar DEB y verificaciones
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

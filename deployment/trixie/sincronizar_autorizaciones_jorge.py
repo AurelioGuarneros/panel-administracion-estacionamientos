@@ -20,7 +20,7 @@ from Models.configuracion_respaldos import leer_perfil, conexion_local
 from Tools.asociaciones_recuperacion import reglas_sudoers
 from deployment.trixie.actualizar_autorizaciones import aplicar_cambios
 from deployment.trixie.actualizar_autorizaciones import RUTAS, archivo_root
-from deployment.trixie.preparar_sistema import comprobar, verificar_grants, conceder_permisos
+from deployment.trixie.preparar_sistema import auxiliar_conocido, comprobar, verificar_grants, conceder_permisos
 
 AGREGAR = {'db_ciudad_mendoza'}
 RETIRAR = {'db_amores_1003', 'db_durango_205', 'db_tenayuca_200'}
@@ -48,7 +48,7 @@ def preparar(usuario, ruta):
         raise ValueError('Lista instalada duplicada.')
     if set(bases) - set(instaladas) != AGREGAR or set(instaladas) - set(bases) != RETIRAR:
         raise ValueError('Las diferencias ya cambiaron; no aplicar este ajuste puntual.')
-    if archivos['helper'] != Path(__file__).with_name('panel-activar-seguro').read_bytes():
+    if not auxiliar_conocido(archivos['helper']):
         raise ValueError('El auxiliar instalado es distinto.')
     config = json.loads(archivos['config'])
     if config.get('socket') != perfil['mariadb']['socket'] or config.get('lector') != perfil['mariadb']['lector']['user']:

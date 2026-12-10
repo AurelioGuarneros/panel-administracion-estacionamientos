@@ -15,6 +15,7 @@ function Ejecutar($Archivo, $Argumentos) {
 }
 Ejecutar $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="instalacion-prueba.log"'
 if (!(Test-Path "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Panel de Estacionamientos/Panel de Estacionamientos.lnk")) { throw 'Falta acceso directo' }
+if (!(Test-Path "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Panel de Estacionamientos/Configurar recuperación de respaldos (WSL2).lnk")) { throw 'Falta acceso de recuperación' }
 # Comprobar independencia del PATH de Python/Git; el runner sí tiene herramientas instaladas.
 $pathOriginal = $env:PATH
 try {

@@ -34,3 +34,7 @@ sha256sum --check "$temporal/testigos"
 dpkg -i "${deb[0]}"
 sha256sum --check "$temporal/testigos"
 printf 'Instalación, acceso directo, ejecución gráfica, reinstalación y conservación de datos: OK\n' > "$artefactos/instalacion-$arquitectura.txt"
+
+if [[ $# -eq 1 ]]; then
+    timeout --kill-after=10s 200s bash deployment/linux/prueba_recuperacion.sh "$1" "$artefactos/recuperacion-$arquitectura.txt"
+fi

@@ -15,7 +15,7 @@ from Models.configuracion_respaldos import leer_perfil, conexion_local
 from Tools.asociaciones_recuperacion import ampliar_asociaciones, reglas_sudoers
 from Tools.recuperar_catalogo import ruta_catalogo_local
 from Tools.archivos_configuracion import guardar_con_respaldo
-from deployment.trixie.preparar_sistema import comprobar, conceder_permisos, verificar_grants
+from deployment.trixie.preparar_sistema import auxiliar_conocido, comprobar, conceder_permisos, verificar_grants
 import pymysql
 
 class ErrorPlan(ValueError):
@@ -52,7 +52,7 @@ def planificar(usuario, perfil_ruta, catalogo_ruta):
     catalogo_bytes = catalogo_ruta.read_bytes()
     nuevo, agregadas = ampliar_asociaciones(perfil, json.loads(catalogo_bytes))
     archivos = {k:archivo_root(p) for k,p in RUTAS.items()}
-    if archivos['helper'] != Path(__file__).with_name('panel-activar-seguro').read_bytes():
+    if not auxiliar_conocido(archivos['helper']):
         raise ErrorPlan('El auxiliar instalado es diferente; requiere revisión.')
     cfg = json.loads(archivos['config'])
     if cfg['socket'] != perfil['mariadb']['socket'] or cfg['lector'] != perfil['mariadb']['lector']['user']:

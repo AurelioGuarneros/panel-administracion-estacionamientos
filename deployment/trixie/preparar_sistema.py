@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Preparación explícita en Raspberry. Nunca descarga correo ni importa respaldos."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,8 +16,27 @@ from Models.configuracion_respaldos import leer_perfil, conexion_local
 import pymysql
 
 
+
+def auxiliar_distribuido():
+    carpeta = Path(__file__).resolve().parent
+    original = carpeta / 'panel-activar-seguro'
+    if original.is_file():
+        contenido = original.read_bytes()
+        compile(contenido, original.name, 'exec')
+        return contenido, hashlib.sha256(contenido).hexdigest()
+    contenido = (carpeta / 'panel-activar-seguro.sh').read_bytes()
+    huella = (carpeta / 'panel-activar-seguro.sha256').read_text(encoding='ascii').strip()
+    return contenido, huella
+
+
+def auxiliar_conocido(contenido):
+    distribuido, huella = auxiliar_distribuido()
+    return contenido == distribuido or hashlib.sha256(contenido).hexdigest() == huella
+
 def escribir_exclusivo(ruta, contenido, modo):
     ruta = Path(ruta)
+    if ruta.is_symlink():
+        raise RuntimeError('No se admite un enlace como componente de recuperación.')
     if ruta.exists():
         if ruta.read_bytes() != contenido:
             raise RuntimeError('Hay un componente previo diferente: se conserva; revisar antes de continuar.')
@@ -80,14 +100,19 @@ def preparar(usuario, perfil_ruta, instalar=False):
     if os.geteuid() != 0: raise RuntimeError('Ejecutar con sudo solo durante la preparación.')
     cuenta = pwd.getpwnam(usuario)
     if not re.fullmatch(r'[a-z_][a-z0-9_-]*',usuario) or cuenta.pw_uid == 0: raise ValueError('Usuario Linux inválido.')
-    perfil_ruta = Path(perfil_ruta).resolve()
-    if not perfil_ruta.is_relative_to(Path(cuenta.pw_dir).resolve()) or perfil_ruta.stat().st_uid != cuenta.pw_uid:
+    perfil_ruta = Path(perfil_ruta)
+    if perfil_ruta.is_symlink() or not perfil_ruta.resolve().is_relative_to(Path(cuenta.pw_dir).resolve()) or perfil_ruta.stat().st_uid != cuenta.pw_uid:
         raise ValueError('El perfil debe pertenecer al usuario y estar en su carpeta personal.')
     perfil = leer_perfil(perfil_ruta)
     for comando in ('mariadb','mariadb-dump','visudo','sudo'):
         if not shutil.which(comando): raise RuntimeError('Falta una dependencia del sistema.')
-    helper = Path(__file__).with_name('panel-activar-seguro').read_bytes()
-    compile(helper,'panel-activar-seguro','exec')
+    helper, _ = auxiliar_distribuido()
+    ruta_helper = Path('/usr/local/sbin/panel-activar-seguro')
+    if ruta_helper.exists():
+        anterior = ruta_helper.read_bytes()
+        if not auxiliar_conocido(anterior):
+            raise RuntimeError('El auxiliar existente es distinto; se conserva.')
+        helper = anterior
     conexion = pymysql.connect(unix_socket=perfil['mariadb']['socket'],user='root',autocommit=True,local_infile=False)
     try:
         with conexion.cursor() as cursor:
@@ -121,7 +146,10 @@ def preparar(usuario, perfil_ruta, instalar=False):
                          (cfg/'activacion.json',config_helper,0o644),
                          ('/etc/sudoers.d/panel-estacionamientos',reglas,0o440)]
             for ruta,contenido,modo in previstos:
-                if Path(ruta).exists() and Path(ruta).read_bytes()!=contenido:
+                existente = Path(ruta)
+                if existente.is_symlink() or (existente.exists() and
+                        (existente.stat().st_uid != 0 or existente.stat().st_mode & 0o022
+                         or existente.read_bytes() != contenido)):
                     raise RuntimeError('Existe una instalación anterior distinta. Se conserva sin sobrescribir.')
             for rol in ('importador','lector'):
                 cred = perfil['mariadb'][rol]

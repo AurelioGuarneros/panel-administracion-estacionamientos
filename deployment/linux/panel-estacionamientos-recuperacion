@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+raiz=/usr/lib/panel-estacionamientos/recuperacion
+case "${1:-}" in
+    preparar) modulo=preparar_sistema ;;
+    ampliar) modulo=actualizar_autorizaciones ;;
+    sincronizar-jorge) modulo=sincronizar_autorizaciones_jorge ;;
+    perfil) modulo=perfil_wsl ;;
+    *) echo 'Uso: panel-estacionamientos-recuperacion preparar|ampliar|sincronizar-jorge|perfil' >&2; exit 2 ;;
+esac
+shift
+exec /usr/bin/python3 -I "$raiz/deployment/trixie/$modulo.pyc" "$@"

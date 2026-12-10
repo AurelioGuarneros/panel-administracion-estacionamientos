@@ -94,13 +94,54 @@ def iniciar():
     return 0
 
 
+def configurar_wsl():
+    import tkinter as tk
+    from tkinter import messagebox, simpledialog
+    from Tools.configurar_wsl import vincular
+
+    raiz = tk.Tk()
+    raiz.withdraw()
+    try:
+        distribucion = simpledialog.askstring(
+            'Recuperación de respaldos',
+            'Nombre de la distribución WSL2 preparada para el Panel:',
+            initialvalue='PanelEstacionamientos', parent=raiz)
+        if distribucion is None:
+            return 0
+        if not messagebox.askokcancel(
+                'Recuperación de respaldos',
+                'Las estaciones autorizadas del perfil usarán las bases de consulta de esa distribución. '
+                'Se conservarán los archivos de configuración existentes.',
+                parent=raiz):
+            return 0
+        vincular(distribucion.strip())
+        messagebox.showinfo('Recuperación de respaldos',
+                            'El perfil, las conexiones y los permisos de WSL están disponibles.', parent=raiz)
+    except Exception:
+        registrar(*sys.exc_info())
+        messagebox.showerror('Recuperación de respaldos',
+                             'No se pudo vincular WSL. Verifica la distribución, MariaDB, el perfil y sudoers. '
+                             'El vínculo anterior se conserva.', parent=raiz)
+        return 1
+    finally:
+        raiz.destroy()
+    return 0
+
+
 if __name__ == '__main__':
     try:
         if sys.platform != 'win32':
             os.umask(0o077)
-        if sys.platform == 'linux' and sys.argv[1:] == ['--configurar-respaldos']:
+        if sys.platform == 'win32' and sys.argv[1:] == ['--configurar-recuperacion-wsl']:
+            raise SystemExit(configurar_wsl())
+        if sys.platform == 'linux' and sys.argv[1:2] == ['--configurar-respaldos']:
+            import argparse
             from Tools.configurar_respaldos import configurar
-            configurar(raiz=datos_usuario())
+            parser = argparse.ArgumentParser(prog='panel-estacionamientos --configurar-respaldos')
+            parser.add_argument('--catalogo', type=Path)
+            args = parser.parse_args(sys.argv[2:])
+            configurar(raiz=datos_usuario(), catalogo=args.catalogo)
+            print('Perfil privado creado. Continúa con la preparación de MariaDB y del auxiliar.')
         elif '--smoke-test' in sys.argv:
             from Tools.prueba_paquete_windows import ejecutar
             ejecutar(Path(sys.argv[sys.argv.index('--smoke-test') + 1]))
@@ -114,7 +155,9 @@ if __name__ == '__main__':
             raise SystemExit(iniciar())
     except Exception:
         registrar(*sys.exc_info())
-        if not {'--smoke-test', '--configurar-respaldos'}.intersection(sys.argv):
+        if '--configurar-respaldos' in sys.argv:
+            print('No se creó el perfil. Revisa el catálogo, el perfil existente y los permisos.', file=sys.stderr)
+        elif '--smoke-test' not in sys.argv:
             from tkinter import messagebox
             messagebox.showerror('Panel de Estacionamientos', 'No se pudo iniciar el panel. Consulta el archivo logs/errores.log en la carpeta de datos del panel.')
         raise SystemExit(1)

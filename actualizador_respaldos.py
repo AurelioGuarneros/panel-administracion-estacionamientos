@@ -14,7 +14,7 @@ from pathlib import Path
 from Config.config_database import DatabaseConfig
 from Models.estacionamientos_config import resolver_registro
 from activador_respaldos import verificar_integridad
-from Models.configuracion_respaldos import leer_perfil, conexion_local, asociacion_autorizada
+from Models.configuracion_respaldos import leer_perfil, conectar_local, asociacion_autorizada
 from Models.sql_respaldo import sql_validado, MAX_ZIP
 import hashlib
 import re
@@ -439,7 +439,7 @@ class ActualizadorRespaldos:
         import pymysql
         if not re.fullmatch(r'db_[A-Za-z0-9_]+',base): raise ValueError('Base inválida.')
         try:
-            conexion = pymysql.connect(**conexion_local(self.perfil,'lector',database=base))
+            conexion = conectar_local(self.perfil,'lector',database=base)
             try:
                 with conexion.cursor() as c:
                     c.execute('SELECT sha256, UNIX_TIMESTAMP(activado) FROM `_panel_respaldo`')
@@ -452,8 +452,7 @@ class ActualizadorRespaldos:
             return None
 
     def _temporal_tiene_tablas(self, base):
-        import pymysql
-        conexion = pymysql.connect(**conexion_local(self.perfil,'importador'))
+        conexion = conectar_local(self.perfil,'importador')
         try:
             with conexion.cursor() as c:
                 c.execute('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s',('panel_stage_'+base,))
@@ -470,15 +469,22 @@ class ActualizadorRespaldos:
         sha256 = sha256 or calculada
         if not preparado or str(preparado['uid']) != str(uid) or preparado['base_temporal'] != 'panel_stage_'+base:
             raise RuntimeError('No existe preparación validada para ese respaldo.')
-        proceso = subprocess.run(['sudo','-n','/usr/local/sbin/panel-activar-seguro',base,sha256],
-                                 capture_output=True,text=True,timeout=600)
-        if proceso.returncode: raise RuntimeError('El auxiliar rechazó la activación. Revisa la instalación o el resguardo local.')
+        comando = ('/usr/bin/sudo', '-n', '/usr/local/sbin/panel-activar-seguro', base, sha256)
+        try:
+            if '_distribucion_wsl' in self.perfil:
+                from Models.transporte_wsl import ejecutar_wsl
+                ejecutar_wsl(self.perfil['_distribucion_wsl'], *comando, timeout=600)
+            else:
+                resultado = subprocess.run(['sudo', *comando[1:]], capture_output=True, text=True, timeout=600)
+                if resultado.returncode:
+                    raise subprocess.CalledProcessError(resultado.returncode, comando)
+        except (OSError, subprocess.SubprocessError):
+            raise RuntimeError('El auxiliar rechazó la activación. Revisa la instalación o el resguardo local.') from None
         self.registrar_importacion(nombre,uid,archivo)
         return 'Base activada y verificada'
 
     def restaurar_temporal(self, nombre, password_importador=None, archivo_exacto=None, sha256=None):
         """Mismo mecanismo temporal; SQL validado por sentencias, sin comandos de shell."""
-        import pymysql
         perfil = self.perfil
         estaciones = {e['nombre']:e for e in self.listar_estacionamientos()}
         if nombre not in estaciones: raise ValueError('Estacionamiento no autorizado')
@@ -493,9 +499,13 @@ class ActualizadorRespaldos:
         calculada = huella_archivo(archivo)
         if sha256 and sha256 != calculada: raise ValueError('El ZIP cambió después de su descarga.')
         for _ in sql_validado(archivo,base): pass
-        conexion = pymysql.connect(**conexion_local(perfil,'importador',autocommit=True))
+        conexion = conectar_local(perfil,'importador',autocommit=True)
         try:
             with conexion.cursor() as cursor:
+                # Comparte la exclusión de la temporal entre el cliente Linux y el de Windows.
+                cursor.execute('SELECT GET_LOCK(SHA2(%s, 224), 0)', ('panel:restaurar:' + temporal,))
+                if cursor.fetchone() != (1,):
+                    raise RuntimeError('Otra importación está preparando esta base.')
                 cursor.execute(f'CREATE DATABASE IF NOT EXISTS `{temporal}`')
                 cursor.execute('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s',(temporal,))
                 if cursor.fetchone()[0]: raise RuntimeError('Temporal ocupada: se conserva para revisión.')
