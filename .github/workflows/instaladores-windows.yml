@@ -117,7 +117,9 @@ jobs:
           wsl.exe -d Ubuntu-24.04 -u root --exec /usr/bin/true
           $archivo = Get-ChildItem dist/backend-wsl/*.deb | Select-Object -First 1
           $rutaDeb = wsl.exe -d Ubuntu-24.04 -u root --exec /usr/bin/wslpath -a $archivo.FullName
-          $rutaScript = wsl.exe -d Ubuntu-24.04 -u root --exec /usr/bin/wslpath -a (Resolve-Path deployment/windows/preparar_wsl_ci.sh).Path
+          $script = Join-Path $env:RUNNER_TEMP 'preparar-wsl.sh'
+          [IO.File]::WriteAllText($script, ((Get-Content -Raw deployment/windows/preparar_wsl_ci.sh) -replace "`r`n", "`n"))
+          $rutaScript = wsl.exe -d Ubuntu-24.04 -u root --exec /usr/bin/wslpath -a $script
           wsl.exe -d Ubuntu-24.04 -u root --exec /usr/bin/bash $rutaScript $rutaDeb
           wsl.exe --terminate Ubuntu-24.04
           wsl.exe -d Ubuntu-24.04 -u root --exec /usr/sbin/service mariadb start
