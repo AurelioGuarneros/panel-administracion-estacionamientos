@@ -124,8 +124,9 @@ class ConfiguracionInstaladorTests(unittest.TestCase):
 
     def test_acceso_de_escritorio_no_reemplaza_y_notifica_fallos(self):
         destino = crear_linux(self.raiz, Path(sys.executable), self.raiz / 'Menú')
-        self.assertIn(f'"{self.raiz / "acceso_escritorio.py"}" abrir',
-                      destino.read_text(encoding='utf-8'))
+        ruta = str(self.raiz / "acceso_escritorio.py")
+        ruta_xdg = ruta.replace(chr(92), chr(92) * 4).replace('%', '%%')
+        self.assertIn(f'"{ruta_xdg}" abrir', destino.read_text(encoding='utf-8'))
         with self.assertRaisesRegex(ValueError, 'Ya existe'):
             crear_linux(self.raiz, Path(sys.executable), self.raiz / 'Menú')
         with patch('acceso_escritorio.mostrar_error') as mostrar:

@@ -1,5 +1,6 @@
 param([string]$Version = '11.11.0')
 $ErrorActionPreference = 'Stop'
+$env:PYTHONUTF8 = '1'
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'La version debe tener tres componentes numericos.' }
 if ($env:OS -ne 'Windows_NT') { throw 'La compilacion requiere Windows x64.' }
 function Ejecutar {
