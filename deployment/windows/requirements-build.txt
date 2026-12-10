@@ -1,4 +1,4 @@
-# Incluye dependencias transitivas; solo Windows x64 / CPython 3.13.
+# Dependencias de empaquetado para Windows x64 y Linux.
 PyMySQL==1.2.3
 pillow==13.0.0
 tkcalendar==1.6.1
@@ -15,12 +15,12 @@ et_xmlfile==2.0.0
 idna==3.20
 six==1.17.0
 urllib3==2.8.0
-pywin32==311
+pywin32==311; sys_platform == "win32"
 pyinstaller==6.16.0
 pyinstaller-hooks-contrib==2025.9
 altgraph==0.17.4
 packaging==25.0
-pefile==2023.2.7
-pywin32-ctypes==0.2.3
+pefile==2023.2.7; sys_platform == "win32"
+pywin32-ctypes==0.2.3; sys_platform == "win32"
 setuptools==80.9.0
 tzdata==2025.2

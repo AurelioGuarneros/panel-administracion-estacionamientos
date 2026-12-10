@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Panel de Estacionamientos
+Exec=/usr/bin/panel-estacionamientos
+Icon=panel-estacionamientos
+Terminal=false
+Categories=Office;

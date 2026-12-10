@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+# Compilar y probar dentro de la distribución de destino, sobre CPU nativa.
+. /etc/os-release
+arquitectura=$(dpkg --print-architecture)
+case "$ID:$VERSION_ID:$arquitectura" in
+    ubuntu:24.04:amd64) plataforma=ubuntu24.04 ;;
+    debian:13:arm64) plataforma=trixie ;;
+    *) echo "Entorno de compilación incompatible: $ID $VERSION_ID $arquitectura" >&2; exit 1 ;;
+esac
+version=2026.12.9.1
+paquete=panel-estacionamientos
+nombre="${paquete}_${version}+${plataforma}_${arquitectura}"
+temporal=$(mktemp -d)
+trap 'rm -rf "$temporal"' EXIT
+python3 -m venv "$temporal/venv"
+python="$temporal/venv/bin/python"
+"$python" -m pip install -r deployment/windows/requirements-build.txt
+"$python" -m pip check
+"$python" deployment/windows/pruebas.py
+"$python" -m PyInstaller --noconfirm --clean deployment/windows/panel.spec
+
+raiz="$temporal/deb"
+destino="$raiz/opt/$paquete"
+mkdir -p "$destino" "$raiz/DEBIAN" "$raiz/usr/bin"
+cp -a dist/PanelEstacionamientos/. "$destino/"
+no_distribuibles=$(find "$destino" \( -name .git -o -name '*.py' -o -name '*.pyw' -o -name '*.sqlite*' -o -name '*.sql' -o -name recuperacion.json -o -name '*_settings.json' -o -name database_connection_configuration.json \) -print)
+if [[ -n "$no_distribuibles" ]]; then
+    printf 'Archivos no distribuibles:\n%s\n' "$no_distribuibles" >&2
+    exit 1
+fi
+ln -s "/opt/$paquete/PanelEstacionamientos" "$raiz/usr/bin/$paquete"
+install -Dm644 "deployment/linux/$paquete.desktop" "$raiz/usr/share/applications/$paquete.desktop"
+install -Dm644 Public/Images/logo_pase.jpg "$raiz/usr/share/pixmaps/$paquete.jpg"
+cat > "$raiz/DEBIAN/control" <<CONTROL
+Package: $paquete
+Version: $version+$plataforma
+Architecture: $arquitectura
+Maintainer: Panel de Estacionamientos
+Section: office
+Priority: optional
+Depends: libc6, libx11-6, ca-certificates
+Description: Panel de administración de estacionamientos
+ Consultas, reportes y administración de estacionamientos.
+CONTROL
+artefactos=dist/instaladores
+mkdir -p "$artefactos"
+dpkg-deb --root-owner-group --build "$raiz" "$artefactos/$nombre.deb"
+"$python" -m pip freeze > "$artefactos/dependencias-$arquitectura.txt"
+printf 'Commit: %s\nSistema: %s\nArquitectura: %s\n' "${GITHUB_SHA:-local}" "$PRETTY_NAME" "$arquitectura" > "$artefactos/compilacion-$arquitectura.txt"
+(cd "$artefactos" && sha256sum "$nombre.deb" > "SHA256SUMS-$arquitectura.txt")

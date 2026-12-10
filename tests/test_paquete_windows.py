@@ -1,6 +1,7 @@
 """Persistencia e importación del paquete usando únicamente datos ficticios."""
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -56,14 +57,15 @@ class PaqueteWindowsTests(unittest.TestCase):
         self.assertFalse((self.destino / 'Config/config_files').exists())
 
     def test_rutas_no_dependen_del_directorio_actual(self):
-        with patch.dict('os.environ', LOCALAPPDATA=str(self.raiz)):
+        with patch.dict('os.environ', LOCALAPPDATA=str(self.raiz), XDG_DATA_HOME=str(self.raiz)):
             self.assertEqual(Path(resolver('config_files', 'C:/anterior/user_settings.json')),
-                self.raiz / 'PanelEstacionamientos/datos/Config/config_files/user_settings.json')
+                self.raiz / ('PanelEstacionamientos' if sys.platform == 'win32' else 'panel-estacionamientos')
+                / 'datos/Config/config_files/user_settings.json')
             self.assertTrue(Path(resolver('images', 'Public/Images/logo_pase.jpg')).is_file())
 
     def test_modelo_empaquetado_permite_editar_copia_usuario(self):
         from Models.estacionamientos_config import EstacionamientosConfig
-        with patch.dict('os.environ', LOCALAPPDATA=str(self.raiz)), patch('sys.frozen', True, create=True):
+        with patch.dict('os.environ', LOCALAPPDATA=str(self.raiz), XDG_DATA_HOME=str(self.raiz)), patch('sys.frozen', True, create=True):
             from Tools.entorno_windows import datos_usuario
             preparar(datos_usuario(), lambda texto: 'ficticia')
             modelo = EstacionamientosConfig(datos_usuario() / 'Config/config_files/database_connection_configuration.json', 'admin')

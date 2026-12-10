@@ -14,7 +14,12 @@ def recursos():
 
 
 def datos_usuario():
-    return Path(os.environ['LOCALAPPDATA']) / 'PanelEstacionamientos' / 'datos'
+    if sys.platform == 'win32':
+        return Path(os.environ['LOCALAPPDATA']) / 'PanelEstacionamientos' / 'datos'
+    base = Path(os.environ.get('XDG_DATA_HOME', ''))
+    if not base.is_absolute():
+        base = Path.home() / '.local/share'
+    return base / 'panel-estacionamientos' / 'datos'
 
 
 def preparar(destino, pedir_clave, origen=None):

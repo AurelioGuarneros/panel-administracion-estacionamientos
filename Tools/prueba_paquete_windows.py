@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import sys
 import tempfile
 from unittest.mock import patch
 
@@ -17,9 +18,10 @@ def ejecutar(informe):
     from ttkthemes import ThemedStyle
     from tkcalendar import DateEntry
     from tkinter import messagebox
-    import win32com.client
+    if sys.platform == "win32":
+        import win32com.client
     with tempfile.TemporaryDirectory(prefix='panel-smoke-') as temporal:
-        with patch.dict(os.environ, LOCALAPPDATA=temporal), patch.object(socket.socket, 'connect', side_effect=AssertionError('No conectar red')), patch.object(messagebox, 'showerror', side_effect=AssertionError('Error gráfico durante la prueba')):
+        with patch.dict(os.environ, LOCALAPPDATA=temporal, XDG_DATA_HOME=temporal, HOME=temporal), patch.object(socket.socket, 'connect', side_effect=AssertionError('No conectar red')), patch.object(messagebox, 'showerror', side_effect=AssertionError('Error gráfico durante la prueba')):
             destino = datos_usuario()
             preparar(destino, lambda texto: 'clave-ficticia-prueba')
             originales = {p.name: p.read_bytes() for p in (destino / 'Config/config_files').glob('*.json')}

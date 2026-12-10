@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+artefactos="$PWD/dist/instaladores"
+arquitectura=$(dpkg --print-architecture)
+paquete=panel-estacionamientos
+deb=("$artefactos"/"${paquete}_"*"_$arquitectura.deb")
+test "${#deb[@]}" -eq 1
+test "$(dpkg-deb -f "${deb[0]}" Architecture)" = "$arquitectura"
+
+temporal=$(mktemp -d)
+trap 'rm -rf "$temporal"' EXIT
+export XDG_DATA_HOME="$temporal/datos"
+datos="$XDG_DATA_HOME/$paquete/datos"
+dpkg -i "${deb[0]}"
+test -f "/usr/share/applications/$paquete.desktop"
+xvfb-run -a "/usr/bin/$paquete" --smoke-test "$artefactos/prueba-$arquitectura.json"
+mkdir -p "$datos/Config/config_files"
+printf 'configuracion ficticia\n' > "$datos/Config/config_files/user_settings.json"
+printf 'datos ficticios\n' > "$datos/testigo.sqlite3"
+sha256sum "$datos/Config/config_files/user_settings.json" "$datos/testigo.sqlite3" > "$temporal/testigos"
+dpkg -i "${deb[0]}"
+sha256sum --check "$temporal/testigos"
+dpkg --remove "$paquete"
+sha256sum --check "$temporal/testigos"
+dpkg -i "${deb[0]}"
+sha256sum --check "$temporal/testigos"
+printf 'Instalación, acceso directo, ejecución gráfica, reinstalación y conservación de datos: OK\n' > "$artefactos/instalacion-$arquitectura.txt"

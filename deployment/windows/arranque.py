@@ -40,7 +40,7 @@ def registrar(tipo, valor, traza):
 def iniciar():
     import tkinter as tk
     from tkinter import filedialog, messagebox, simpledialog
-    if not bloquear_instancia():
+    if sys.platform == 'win32' and not bloquear_instancia():
         messagebox.showinfo('Panel de Estacionamientos', 'El panel ya está abierto.')
         return 0
     raiz = tk.Tk()
@@ -96,14 +96,25 @@ def iniciar():
 
 if __name__ == '__main__':
     try:
-        if '--smoke-test' in sys.argv:
+        if sys.platform != 'win32':
+            os.umask(0o077)
+        if sys.platform == 'linux' and sys.argv[1:] == ['--configurar-respaldos']:
+            from Tools.configurar_respaldos import configurar
+            configurar(raiz=datos_usuario())
+        elif '--smoke-test' in sys.argv:
             from Tools.prueba_paquete_windows import ejecutar
             ejecutar(Path(sys.argv[sys.argv.index('--smoke-test') + 1]))
+        elif sys.platform == 'linux':
+            from Models.bloqueo_respaldos import bloqueo
+            destino = datos_usuario()
+            destino.mkdir(parents=True, exist_ok=True)
+            with bloqueo(destino / 'panel.lock'):
+                raise SystemExit(iniciar())
         else:
             raise SystemExit(iniciar())
     except Exception:
         registrar(*sys.exc_info())
-        if '--smoke-test' not in sys.argv:
+        if not {'--smoke-test', '--configurar-respaldos'}.intersection(sys.argv):
             from tkinter import messagebox
-            messagebox.showerror('Panel de Estacionamientos', 'No se pudo iniciar el panel. Consulta la carpeta de datos y registros desde el menú Inicio.')
+            messagebox.showerror('Panel de Estacionamientos', 'No se pudo iniciar el panel. Consulta el archivo logs/errores.log en la carpeta de datos del panel.')
         raise SystemExit(1)

@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Resolve-Path "$PSScriptRoot/../..")
-$setup = (Resolve-Path dist/instaladores/PanelEstacionamientos-Usuarios-Prueba-Windows-x64.exe).Path
+$setup = (Resolve-Path dist/instaladores/PanelEstacionamientos-Windows-x64.exe).Path
 $app = Join-Path $env:LOCALAPPDATA 'Programs/PanelEstacionamientos'
 $datos = Join-Path $env:LOCALAPPDATA 'PanelEstacionamientos/datos'
 $informe = Join-Path (Get-Location) 'dist/instaladores/prueba-windows.json'

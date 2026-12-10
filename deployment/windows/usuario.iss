@@ -1,7 +1,7 @@
-﻿#define AppVersion "2026.10.30.1"
+﻿#define AppVersion "2026.12.9.1"
 [Setup]
 AppId={{B90698E9-7720-4EA6-9852-154697F99858}
-AppName=Panel de Administración de Estacionamientos (prueba)
+AppName=Panel de Administración de Estacionamientos
 AppVersion={#AppVersion}
 AppPublisher=Panel de Estacionamientos
 DefaultDirName={localappdata}\Programs\PanelEstacionamientos
@@ -11,7 +11,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\..\dist\instaladores
-OutputBaseFilename=PanelEstacionamientos-Usuarios-Prueba-Windows-x64
+OutputBaseFilename=PanelEstacionamientos-Windows-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

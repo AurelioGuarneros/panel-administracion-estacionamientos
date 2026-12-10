@@ -1,12 +1,13 @@
-name: Instaladores Windows de prueba
+name: Instaladores del Panel
 on:
   push:
-    branches: ['desarrollo/instaladores-windows']
+    branches: ['version-funcional-jorge-raspberry']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  compilar:
+  windows:
+    if: github.ref == 'refs/heads/version-funcional-jorge-raspberry'
     runs-on: windows-2022
     timeout-minutes: 40
     steps:
@@ -29,10 +30,10 @@ jobs:
       - name: Verificar ejecutable e instalación
         shell: pwsh
         run: ./deployment/windows/verificar_instalador.ps1
-      - name: Publicar instaladores de prueba
+      - name: Publicar instalador y verificaciones
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: instaladores-windows-prueba-x64
+          name: panel-windows-x64
           path: dist/instaladores/
           if-no-files-found: error
           retention-days: 30
@@ -46,3 +47,37 @@ jobs:
             instalacion-prueba.log
             dist/instaladores/prueba-windows.json
           if-no-files-found: ignore
+  linux:
+    if: github.ref == 'refs/heads/version-funcional-jorge-raspberry'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            imagen: ubuntu:24.04
+            arquitectura: amd64
+          - runner: ubuntu-24.04-arm
+            imagen: debian:13
+            arquitectura: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Compilar y verificar en la distribución de destino
+        run: |
+          docker run --rm -e GITHUB_SHA -e DEBIAN_FRONTEND=noninteractive \
+            -v "$GITHUB_WORKSPACE:/src" -w /src "${{ matrix.imagen }}" bash -ec '
+              apt-get update
+              apt-get install -y --no-install-recommends python3-venv python3-tk binutils ca-certificates libx11-6 xvfb xauth
+              bash deployment/linux/compilar.sh
+              bash deployment/linux/verificar.sh
+            '
+      - name: Publicar DEB y verificaciones
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: panel-linux-${{ matrix.arquitectura }}
+          path: dist/instaladores/
+          if-no-files-found: error
+          retention-days: 30
