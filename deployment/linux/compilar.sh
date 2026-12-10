@@ -33,7 +33,9 @@ if [[ -n "$no_distribuibles" ]]; then
 fi
 ln -s "/opt/$paquete/PanelEstacionamientos" "$raiz/usr/bin/$paquete"
 install -Dm644 "deployment/linux/$paquete.desktop" "$raiz/usr/share/applications/$paquete.desktop"
-install -Dm644 Public/Images/logo_pase.jpg "$raiz/usr/share/pixmaps/$paquete.jpg"
+mkdir -p "$raiz/usr/share/pixmaps"
+"$python" -c 'from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])' \
+    Public/Images/logo_pase.jpg "$raiz/usr/share/pixmaps/$paquete.png"
 cat > "$raiz/DEBIAN/control" <<CONTROL
 Package: $paquete
 Version: $version+$plataforma

@@ -43,7 +43,7 @@ jobs:
         with:
           name: diagnostico-windows
           path: |
-            build/PanelEstacionamientos/warn-*.txt
+            build/panel/warn-*.txt
             instalacion-prueba.log
             dist/instaladores/prueba-windows.json
           if-no-files-found: ignore
@@ -56,9 +56,11 @@ jobs:
           - runner: ubuntu-24.04
             imagen: ubuntu:24.04
             arquitectura: amd64
+            libpython: libpython3.12
           - runner: ubuntu-24.04-arm
             imagen: debian:13
             arquitectura: arm64
+            libpython: libpython3.13
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     steps:
@@ -70,7 +72,7 @@ jobs:
           docker run --rm -e GITHUB_SHA -e DEBIAN_FRONTEND=noninteractive \
             -v "$GITHUB_WORKSPACE:/src" -w /src "${{ matrix.imagen }}" bash -ec '
               apt-get update
-              apt-get install -y --no-install-recommends python3-venv python3-tk binutils ca-certificates libx11-6 xvfb xauth
+              apt-get install -y --no-install-recommends python3-venv python3-tk ${{ matrix.libpython }} binutils ca-certificates libx11-6 xvfb xauth
               bash deployment/linux/compilar.sh
               bash deployment/linux/verificar.sh
             '
