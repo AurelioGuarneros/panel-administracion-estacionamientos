@@ -1,9 +1,20 @@
-PyMySQL
-Pillow
-tkcalendar
-ttkthemes
-XlsxWriter
-openpyxl
-pycryptodome
-python-dateutil
-requests
+# Versiones directas y transitivas probadas para Ubuntu 24.04 x86_64.
+# Los mismos pins se usan para Raspberry Pi OS Trixie ARM64 y Windows x64.
+Babel==2.18.0
+certifi==2026.10.23
+charset-normalizer==3.5.2
+et-xmlfile==2.0.0
+idna==3.20
+openpyxl==3.1.5
+Pillow==13.0.0
+pycryptodome==4.2.0
+PyMySQL==1.2.3
+python-dateutil==3.0.0
+requests==2.34.2
+six==1.17.0
+tkcalendar==1.6.1
+ttkthemes==3.3.0
+tzdata==2026.5
+urllib3==2.8.0
+XlsxWriter==3.3.0
+pywin32==311 ; sys_platform == "win32"

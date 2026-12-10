@@ -8,6 +8,7 @@ from PIL import ImageTk, Image
 from tkinter import PhotoImage
 
 import json
+from Config.credenciales_locales import PREFIJO, proteger
 
 
 class View_modificar_usuarios:
@@ -72,7 +73,8 @@ class View_modificar_usuarios:
 
         self.usuario_nombre.set(self.user_update["UserName"])
         self.usuario_nombre_completo.set(self.user_update["Name"])
-        self.usuario_contraseña.set(self.user_update["Password"])
+        guardada = self.user_update["Password"]
+        self.usuario_contraseña.set("" if guardada.startswith(PREFIJO) else guardada)
         self.usuario_permiso.set(self.user_update["Permits"])
         self.usuario_conexion_defecto.set(self.user_update["DefaultConection"])
 
@@ -179,14 +181,17 @@ class View_modificar_usuarios:
         campo_nombre_usuario.grid(row=1, column=1, padx=5, pady=5)
 
         # Crea la etiqueta para el campo de entrada de texto del nombre de usuario
+        texto_password = 'Contraseña: '
+        if self.user_update["Password"].startswith(PREFIJO):
+            texto_password = 'Contraseña (vacía para conservar): '
         etiqueta_nombre_usuario = ttk.Label(
-            seccion_datos_usuario, text='Contraseña: ')
+            seccion_datos_usuario, text=texto_password)
         etiqueta_nombre_usuario.grid(
             row=2, column=0, padx=5, pady=5, sticky=tk.W)
 
         # Crea el campo de entrada de texto para el nombre de usuario
         campo_nombre_usuario = ttk.Entry(
-            seccion_datos_usuario, textvariable=self.usuario_contraseña)
+            seccion_datos_usuario, textvariable=self.usuario_contraseña, show="*")
         campo_nombre_usuario.grid(row=2, column=1, padx=5, pady=5)
 
         # Crea la etiqueta para el campo de entrada de texto del nombre de usuario
@@ -252,6 +257,9 @@ class View_modificar_usuarios:
             usuario_nombre = self.usuario_nombre.get()
             usuario_nombre_completo = self.usuario_nombre_completo.get()
             usuario_contraseña = self.usuario_contraseña.get()
+            guardada = self.user_update["Password"]
+            if guardada.startswith(PREFIJO):
+                usuario_contraseña = proteger(usuario_contraseña) if usuario_contraseña else guardada
             usuario_permiso = self.usuario_permiso.get()
             usuario_conexion_defecto = self.usuario_conexion_defecto.get()
 

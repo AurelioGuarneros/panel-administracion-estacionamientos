@@ -10,7 +10,7 @@ class Queries:
     :param estacionamiento (str): Nombre de la conexión del estacionamiento.
     """
 
-    def __init__(self, estacionamiento: str):
+    def __init__(self, estacionamiento: str, restauracion=None):
         """
         Inicializa una instancia de la clase `Queries`.
         :param estacionamiento (str): Nombre del estacionamiento.
@@ -19,7 +19,7 @@ class Queries:
         self.tools_instance = Tools()
         self.estacionamiento: str = estacionamiento
         self.data_base = database_connection(
-            estacionamiento=self.estacionamiento)
+            estacionamiento=self.estacionamiento, restauracion=restauracion)
 
     def obtener_lista_de(self, tabla: str, listar: str, revez: str = None) -> list:
         """

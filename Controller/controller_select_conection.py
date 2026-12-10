@@ -27,6 +27,15 @@ class Controller_Select_Conection:
         from Views.view_admin_estacionamientos import ViewAdminEstacionamientos
         return ViewAdminEstacionamientos(parent, self.config, on_change, self.permiso)
 
+    def actualizar_respaldo(self, estacionamiento, password):
+        exigir_admin(self.permiso)
+        if estacionamiento not in [r['name_config'] for r in self.config.activos()]:
+            raise ValueError('Selecciona un estacionamiento activo.')
+        from actualizador_respaldos import ActualizadorRespaldos
+
+        resultado, _ = ActualizadorRespaldos().actualizar_respaldo(estacionamiento, password)
+        return resultado
+
     def conectar(self, estacionamiento: str, user_name: str, reportes: dict) -> None:
         """
         Establece la conexión a una base de datos seleccionada por el usuario y muestra la vista de informes.
@@ -50,8 +59,12 @@ class Controller_Select_Conection:
                 raise TypeError('Selecciona una conexión.')
 
             print(f'Conectando a -> {self.estacionamiento}')
+            from actualizador_respaldos import consulta_restaurada
+            registro = next(r for r in self.config.activos() if r['name_config'] == self.estacionamiento)
+            restauracion = consulta_restaurada(registro)
+            opciones = {'restauracion': restauracion} if restauracion is not None else {}
             View_Report(user_name=self.user_name, estacionamiento=self.estacionamiento,
-                        reportes=self.reportes, admin=True)
+                        reportes=self.reportes, admin=True, **opciones)
 
         except TypeError as e:
             # Si se produce una excepción TypeError, muestra un mensaje de advertencia

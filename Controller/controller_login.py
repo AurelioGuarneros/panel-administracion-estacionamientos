@@ -78,7 +78,13 @@ class ControllerLogin:
         """
         try:
             if user_data:
-                if self.user == user_data['UserName'] and self.password == user_data['Password']:
+                guardada = user_data['Password']
+                if guardada.startswith('$pbkdf2-sha256$'):
+                    from Config.credenciales_locales import coincide
+                    valida = coincide(self.password, guardada)
+                else:
+                    valida = self.password == guardada
+                if self.user == user_data['UserName'] and valida:
                     # Si el nombre de usuario y la contraseña son correctos, determinar qué permisos tiene el usuario.
                     print(f"Dentro!: {user_data['Name']} ")
 

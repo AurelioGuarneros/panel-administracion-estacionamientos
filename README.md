@@ -3,7 +3,7 @@
 Aplicación Python/Tkinter para consultar ingresos, boletos, pensionados y reportes, de manera independiente del sistema Entrada/TPV/Salida.
 
 ## Estado
-**Repositorio preparado; código original pendiente de incorporación.** No hay instalador compilado ni ejecución verificada todavía.
+El repositorio incluye la aplicación y los instaladores por plataforma. Consulta los requisitos, comandos y pruebas físicas en la [guía de instalación](INSTALACION_PRELIMINAR.md) y el avance en el [informe de la etapa 11](INFORME_ETAPA_11.md).
 
 ## Flujo que se debe conservar
 1. Seleccionar estacionamiento.
@@ -14,12 +14,9 @@ Aplicación Python/Tkinter para consultar ingresos, boletos, pensionados y repor
 6. Mostrar claramente la **fecha del último corte disponible**, diferenciada de la fecha del correo.
 
 ## Compatibilidad prevista
-Windows, Linux de escritorio y Raspberry Pi OS. La adaptación de dependencias y rutas específicas de Windows aún requiere pruebas.
+Instalación y regresiones probadas en Ubuntu 24.04 x86_64 con Python 3.12. La validación física de Windows x86_64 con Python 3.12 y Raspberry Pi OS Trixie ARM64 con Python 3.13 está pendiente.
 
 ## Seguridad
 No publicar contraseñas, tokens, archivos de configuración con credenciales, correos privados ni copias reales de bases de datos. Cada instalación debe configurar localmente sus secretos; consultar `.gitignore`.
-
-## Próximos pasos
-Incorporar el código fuente depurado, preservar la versión original, probar dependencias y generar instaladores para cada sistema operativo.
 
 Repositorio relacionado: [Sistema de Estacionamiento Raspberry](https://github.com/AurelioGuarneros/sistema-estacionamiento-raspberry).

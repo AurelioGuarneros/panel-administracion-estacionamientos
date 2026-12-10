@@ -1,4 +1,5 @@
 from Config.config_database import DatabaseConfig
+from Models.mariadb_local import mensaje_conexion, puerto_mariadb
 from Controller.controller_email import ReciveEmail
 
 import pymysql
@@ -23,7 +24,7 @@ class database_connection:
     :param estacionamiento (str): Nombre del estacionamiento.
     """
 
-    def __init__(self, estacionamiento: str) -> None:
+    def __init__(self, estacionamiento: str, restauracion=None) -> None:
         """
         Inicializa una instancia de la clase `database_connection`.
 
@@ -42,7 +43,11 @@ class database_connection:
         # Inicializa el objeto del cursor de la conexión
         self.cursor = None
 
-        self.synchronize(name_config=self.estacionamiento)
+        if restauracion is None:
+            self.synchronize(name_config=self.estacionamiento)
+        else:
+            destino, base = restauracion
+            self.connect(destino.host, destino.user, destino.password, base, destino.port)
 
     def synchronize(self, name_config: str) -> None:
         """
@@ -65,7 +70,7 @@ class database_connection:
             print(f"Conectando a {name_config}")
             print(f"Base de datos: {database}")
 
-            self.connect(host, user, password, database)
+            self.connect(host, user, password, database, configuracion.get("port", 3306))
 
             if self.connection is None:
                 print("No se pudo establecer la conexión.")
@@ -76,7 +81,7 @@ class database_connection:
             print(f"Error de conexión: {error}")
             traceback.print_exc()
 
-    def connect(self, host: str, user: str, password: str, database: str) -> None:
+    def connect(self, host: str, user: str, password: str, database: str, port: int = 3306) -> None:
         """
         Establece una conexión a la base de datos.
 
@@ -92,17 +97,20 @@ class database_connection:
                 host=host,
                 user=user,
                 password=password,
-                database=database
+                database=database,
+                port=puerto_mariadb(port),
+                connect_timeout=5,
             )
 
         except pymysql.err.OperationalError as e:
             # Manejo de errores en la conexión
             messagebox.showwarning(
-                "Error", f"Error al conectarse a la base de datos: {e}")
+                "Error", mensaje_conexion(e, database))
             return None
-        except Exception as e:
-            messagebox.showwarning("Error", f"Error: {e}")
-            return None
+        except ValueError as e:
+            messagebox.showwarning("Error", str(e))
+        except Exception:
+            messagebox.showwarning("Error", "No se pudo establecer la conexión a MariaDB.")
 
     def close_connection(self) -> None:
         """ Cierra la conexión con la base de datos."""

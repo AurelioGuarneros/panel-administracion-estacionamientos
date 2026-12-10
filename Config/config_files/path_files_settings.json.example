@@ -1,3 +1,22 @@
 {
-  "AVISO": "Plantilla: copiar a path_files_settings.json y configurar localmente. No publicar credenciales."
+  "path_files": [
+    {
+      "config_files": [
+        {
+          "database_config_file": "Config/config_files/database_connection_configuration.json",
+          "user_settings_file": "Config/config_files/user_settings.json",
+          "system_settings_file": "Config/config_files/system_settings.json"
+        }
+      ],
+      "images": [
+        {
+          "logo_pase": "Public/Images/logo_pase.jpg",
+          "icono_calendario": "Public/Images/icono_calendario.png",
+          "icono_borrar": "Public/Images/icono_borrar.png",
+          "icono_salir": "Public/Images/icono_salir.png",
+          "icono_desconectar": "Public/Images/icono_desconectar.png"
+        }
+      ]
+    }
+  ]
 }

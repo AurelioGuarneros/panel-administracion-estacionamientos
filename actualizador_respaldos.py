@@ -9,15 +9,60 @@ Primera etapa:
 """
 
 import json
+import os
 import imaplib
 import email
 from email.utils import parsedate_to_datetime
 import sqlite3
 import time
+from contextlib import closing
+
+import pymysql
 from pathlib import Path
 
 from Config.config_database import DatabaseConfig
 from Tools.proyect_tools import Tools
+from Models.mariadb_local import (
+    ConexionLocal, ErrorRespaldo, eliminar_generacion, nombre_base, restaurar_zip,
+)
+
+
+def directorio_actualizaciones():
+    anterior = Path.home() / ".local" / "share" / "panel-estacionamientos"
+    datos_windows = os.environ.get("LOCALAPPDATA") if os.name == "nt" else None
+    if datos_windows and not anterior.exists():
+        return Path(datos_windows) / "panel-estacionamientos"
+    return anterior
+
+
+def consulta_restaurada(registro):
+    archivo = directorio_actualizaciones() / "actualizaciones.sqlite3"
+    if not archivo.is_file():
+        return None
+    with closing(sqlite3.connect(archivo)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'consultas_restauradas'").fetchone():
+            return None
+        filas = db.execute("""
+            SELECT esquema, host, puerto FROM consultas_restauradas
+            WHERE estacionamiento = ? AND base = ? AND activa = 1
+        """, (registro["name_config"], registro["database"])).fetchall()
+    if not filas:
+        return None
+    opciones = registro.get("importacion_local", {})
+    destino = ConexionLocal(
+        opciones.get("host", registro["host"]), opciones.get("port", registro.get("port", 3306)),
+        opciones.get("user", "importador_panel"), "",
+    )
+    fila = next((fila for fila in filas if fila[1:] == (destino.host, destino.port)), None)
+    if fila is None:
+        return None
+    return conexion_consulta(registro, destino), fila[0]
+
+
+def conexion_consulta(registro, destino):
+    password = Tools().descifrar_AES(registro["password"], registro["iv"])
+    return ConexionLocal(destino.host, destino.port, registro["user"], password)
+
 
 
 class ActualizadorRespaldos:
@@ -27,12 +72,7 @@ class ActualizadorRespaldos:
     def __init__(self):
         self.configuracion = DatabaseConfig()
 
-        self.directorio = (
-            Path.home()
-            / ".local"
-            / "share"
-            / "panel-estacionamientos"
-        )
+        self.directorio = directorio_actualizaciones()
 
         self.directorio.mkdir(
             parents=True,
@@ -49,7 +89,7 @@ class ActualizadorRespaldos:
         return sqlite3.connect(self.archivo_estado)
 
     def inicializar_registro(self):
-        with self.conectar_registro() as conexion:
+        with closing(self.conectar_registro()) as conexion, conexion:
             conexion.execute("""
                 CREATE TABLE IF NOT EXISTS actualizaciones (
                     estacionamiento TEXT PRIMARY KEY,
@@ -57,6 +97,21 @@ class ActualizadorRespaldos:
                     ultima_comprobacion REAL DEFAULT 0,
                     estado TEXT DEFAULT 'Sin actualizar'
                 )
+            """)
+
+            conexion.execute("""
+                CREATE TABLE IF NOT EXISTS consultas_restauradas (
+                    esquema TEXT PRIMARY KEY,
+                    estacionamiento TEXT NOT NULL,
+                    base TEXT NOT NULL,
+                    host TEXT NOT NULL,
+                    puerto INTEGER NOT NULL,
+                    activa INTEGER NOT NULL DEFAULT 0
+                )
+            """)
+            conexion.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS consulta_activa_por_estacion
+                ON consultas_restauradas(estacionamiento, base, host, puerto) WHERE activa = 1
             """)
 
     def listar_estacionamientos(self):
@@ -289,11 +344,16 @@ class ActualizadorRespaldos:
             raise ValueError("Estacionamiento no activo o desconocido")
 
         estacion = estaciones[nombre]
+        nombre_base(estacion["database"])
         remitente = estacion["email"].lower()
 
-        configuracion = self.configuracion.obtener_email_configuracion(
-            "reportes.panel@pasesa.com.mx"
+        with open(self.configuracion.system_config_file, encoding="utf-8") as archivo:
+            cuentas = json.load(archivo)["system_config"]
+        configuracion = next(
+            (cuenta for cuenta in cuentas if cuenta["email"] == "reportes.panel@pasesa.com.mx"), None
         )
+        if configuracion is None:
+            raise ErrorRespaldo("Falta el perfil del buzón de respaldos.")
 
         password = Tools().descifrar_AES(
             configuracion["password"],
@@ -301,7 +361,7 @@ class ActualizadorRespaldos:
         )
 
         conexion = imaplib.IMAP4_SSL(
-            "pop.pasesa.com.mx", 993
+            "pop.pasesa.com.mx", 993, timeout=30
         )
 
         try:
@@ -415,158 +475,110 @@ class ActualizadorRespaldos:
                 pass
 
 
-    def restaurar_temporal(self, nombre, password_importador):
-        """
-        Restaura un respaldo en una base temporal.
-        No modifica la base definitiva del estacionamiento.
-        """
-        import os
-        import re
-        import zipfile
-        import subprocess
-        import pymysql
+    def registro_estacion(self, nombre):
+        with open(self.configuracion.database_config_file, encoding="utf-8") as archivo:
+            registros = json.load(archivo)["settings"]
+        for registro in registros:
+            if registro["name_config"] == nombre and nombre != "Admin" and registro.get("activo", True):
+                return registro
+        raise ErrorRespaldo("Estacionamiento no activo o desconocido.")
 
-        estaciones = {
-            e["nombre"]: e
-            for e in self.listar_estacionamientos()
-        }
-
-        if nombre not in estaciones:
-            raise ValueError("Estacionamiento no autorizado")
-
-        estacion = estaciones[nombre]
-        base = estacion["database"]
-
-        if not re.fullmatch(r"db_[a-z0-9_]+", base):
-            raise ValueError("Nombre de base no permitido")
-
-        temporal = "panel_stage_" + base
-
-        carpeta = self.directorio / "respaldos" / base
-
-        archivos = sorted(
-            carpeta.glob("respaldo_uid_*.zip"),
-            key=lambda p: p.stat().st_mtime,
-            reverse=True
+    def parametros_locales(self, nombre, password_importador):
+        registro = self.registro_estacion(nombre)
+        opciones = registro.get("importacion_local", {})
+        if not isinstance(opciones, dict):
+            raise ErrorRespaldo("La configuración de importación local es inválida.")
+        return ConexionLocal(
+            opciones.get("host", registro.get("host", "127.0.0.1")),
+            opciones.get("port", registro.get("port", 3306)),
+            opciones.get("user", "importador_panel"),
+            password_importador,
+            opciones.get("cliente"),
         )
 
-        if not archivos:
-            raise FileNotFoundError("No existe respaldo descargado")
+    def limpiar_generaciones(self, db, destino, clave):
+        pendientes = db.execute("""
+            SELECT esquema FROM consultas_restauradas
+            WHERE estacionamiento = ? AND base = ? AND host = ? AND puerto = ? AND activa = 0
+        """, clave).fetchall()
+        for (esquema,) in pendientes:
+            eliminar_generacion(destino, esquema)
+            with db:
+                db.execute("DELETE FROM consultas_restauradas WHERE esquema = ?", (esquema,))
 
-        archivo = archivos[0]
+    def actualizar_respaldo(self, nombre, password_importador):
+        conexion = self.parametros_locales(nombre, password_importador)
+        registro = self.registro_estacion(nombre)
+        base = nombre_base(registro["database"])
+        lector = conexion_consulta(registro, conexion)
+        clave = (nombre, base, conexion.host, conexion.port)
 
-        conexion = pymysql.connect(
-            unix_socket="/run/mysqld/mysqld.sock",
-            user="importador_panel",
-            password=password_importador,
-            autocommit=True
-        )
+        # El bloqueo se libera al cerrar el proceso. El diario usa otra conexión
+        # para registrar las generaciones antes de ejecutar el SQL del respaldo.
+        with closing(sqlite3.connect(self.directorio / "importacion.lock.sqlite3")) as bloqueo:
+            bloqueo.execute("BEGIN EXCLUSIVE")
+            with closing(self.conectar_registro()) as db:
+                self.limpiar_generaciones(db, conexion, clave)
+                descargado = self.descargar_respaldo(nombre)
 
-        try:
-            with conexion.cursor() as cursor:
-                cursor.execute(
-                    f"CREATE DATABASE IF NOT EXISTS `{temporal}`"
-                )
+                def registrar(esquema):
+                    with db:
+                        db.execute("""
+                            INSERT INTO consultas_restauradas (esquema, estacionamiento, base, host, puerto)
+                            VALUES (?, ?, ?, ?, ?)
+                        """, (esquema, *clave))
 
-                cursor.execute(
-                    "SELECT COUNT(*) FROM information_schema.TABLES "
-                    "WHERE TABLE_SCHEMA=%s",
-                    (temporal,)
-                )
-
-                if cursor.fetchone()[0] != 0:
-                    raise RuntimeError(
-                        "La base temporal contiene tablas. "
-                        "No se sobrescribirá."
+                try:
+                    restaurado = self.restaurar_temporal(
+                        nombre, password_importador, archivo=descargado["archivo"],
+                        conexion=conexion, registrar=registrar,
                     )
+                    esquema = restaurado["base_temporal"]
+                    with lector.conectar(esquema) as lectura, lectura.cursor() as cursor:
+                        cursor.execute("SELECT MAX(FechaIni) FROM Cortes")
+                    with db:
+                        db.execute("""
+                            UPDATE consultas_restauradas SET activa = 0
+                            WHERE estacionamiento = ? AND base = ? AND host = ? AND puerto = ?
+                        """, clave)
+                        activada = db.execute(
+                            "UPDATE consultas_restauradas SET activa = 1 WHERE esquema = ?", (esquema,)
+                        )
+                        if activada.rowcount != 1:
+                            raise ErrorRespaldo("No se pudo registrar la base validada.")
+                finally:
+                    try:
+                        self.limpiar_generaciones(db, conexion, clave)
+                    except (pymysql.MySQLError, ErrorRespaldo):
+                        # Se reintenta antes de la siguiente actualización.
+                        pass
+        return restaurado, lector
 
-        finally:
-            conexion.close()
-
-        with zipfile.ZipFile(archivo) as z:
-            nombres = [
-                x for x in z.namelist()
-                if not x.endswith("/")
-            ]
-
-            if len(nombres) != 1 or not nombres[0].lower().endswith(".sql"):
-                raise ValueError("ZIP con estructura incorrecta")
-
-            entorno = os.environ.copy()
-            entorno["MYSQL_PWD"] = password_importador
-
-            proceso = subprocess.Popen(
-                [
-                    "mariadb",
-                    "--protocol=socket",
-                    "--default-character-set=utf8mb4",
-                    "--abort-source-on-error",
-                    "-u", "importador_panel",
-                    temporal
-                ],
-                stdin=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                env=entorno
-            )
-
-            try:
-                with z.open(nombres[0]) as sql:
-                    while True:
-                        bloque = sql.read(65536)
-
-                        if not bloque:
-                            break
-
-                        proceso.stdin.write(bloque)
-
-                proceso.stdin.close()
-                errores = proceso.stderr.read().decode(
-                    "utf-8", errors="replace"
-                )
-                codigo_salida = proceso.wait()
-
-            except Exception:
-                proceso.kill()
-                proceso.wait()
-                raise
-
-        if codigo_salida != 0:
-            raise RuntimeError(
-                f"Error al restaurar {nombre}: {errores[-1000:]}"
-            )
-
-        conexion = pymysql.connect(
-            unix_socket="/run/mysqld/mysqld.sock",
-            user="importador_panel",
-            password=password_importador,
-            database=temporal
-        )
-
-        try:
-            with conexion.cursor() as cursor:
-                cursor.execute("SHOW TABLES")
-                tablas = [fila[0] for fila in cursor.fetchall()]
-        finally:
-            conexion.close()
-
-        obligatorias = {
-            "Cortes", "Entradas", "MovimientosPens",
-            "MovsUsuarios", "PagosPens",
-            "Pensionados", "Usuarios"
-        }
-
-        if not obligatorias.issubset(set(tablas)):
-            raise RuntimeError(
-                "Faltan tablas obligatorias: "
-                + str(obligatorias - set(tablas))
-            )
-
+    def restaurar_temporal(self, nombre, password_importador, *, archivo=None, conexion=None, registrar=None):
+        """Restaura el ZIP de la estación en una base TCP nueva y validada."""
+        estaciones = {e["nombre"]: e for e in self.listar_estacionamientos()}
+        if nombre not in estaciones:
+            raise ErrorRespaldo("Estacionamiento no activo o desconocido.")
+        base = nombre_base(estaciones[nombre]["database"])
+        carpeta = (self.directorio / "respaldos" / base).resolve()
+        if archivo is None:
+            archivos = sorted(carpeta.glob("respaldo_uid_*.zip"),
+                              key=lambda p: p.stat().st_mtime, reverse=True)
+            if not archivos:
+                raise ErrorRespaldo("No existe respaldo descargado.")
+            archivo = archivos[0]
+        archivo = Path(archivo).resolve()
+        if archivo.parent != carpeta or not archivo.is_file():
+            raise ErrorRespaldo("El ZIP no corresponde al directorio de la estación.")
+        conexion = conexion or self.parametros_locales(nombre, password_importador)
+        temporal, tablas, ultimo_corte = restaurar_zip(archivo, base, conexion, registrar=registrar)
         return {
             "estacionamiento": nombre,
             "base_temporal": temporal,
             "tablas": tablas,
             "archivo": str(archivo),
-            "estado": "Restauración temporal correcta"
+            "ultimo_inicio_corte": ultimo_corte,
+            "estado": "Restauración validada",
         }
 
 

@@ -745,13 +745,9 @@ class View_Panel_General:
         self.tabla.configure(xscroll=scrollbar_X.set)
         scrollbar_X.grid(row=1, column=0, sticky='EW')
 
-        # Empaqueta el Treeview en la ventana
-        self.tabla.grid(row=0, column=0, sticky='NESW', padx=5,
-                        pady=5, ipadx=5, ipady=5, columnspan=2, rowspan=2)
-
-        seccion_tabla.grid_propagate(False)
-        seccion_tabla.grid_rowconfigure(
-            0, weight=1, minsize=0, maxsize=self.max_size_x)
+        self.tabla.grid(row=0, column=0, sticky='NSEW', padx=5, pady=5)
+        seccion_tabla.grid_propagate(True)
+        seccion_tabla.grid_rowconfigure(0, weight=1)
 
     def llenar_tabla(self,
                      registros):
@@ -768,7 +764,7 @@ class View_Panel_General:
         # Limpia la tabla antes de llenarla con nuevos registros
         self.vaciar_tabla()
 
-        if self.registros:
+        if registros:
             for registro in registros:
                 # Pasa los valores del registro como tupla
                 self.tabla.insert('', 'end', values=registro)

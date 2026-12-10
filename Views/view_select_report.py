@@ -29,7 +29,7 @@ class View_Report:
         - None
     """
 
-    def __init__(self, user_name: str = None, estacionamiento: str = None, reportes: dict = None, admin: bool = False) -> None:
+    def __init__(self, user_name: str = None, estacionamiento: str = None, reportes: dict = None, admin: bool = False, restauracion=None) -> None:
         """
         Constructor de la clase. Crea la ventana principal para la selección de reportes.
 
@@ -46,7 +46,7 @@ class View_Report:
         self.estacionamiento = estacionamiento
         self.reportes = reportes
         self.admin = admin
-        self.query = Queries(estacionamiento=self.estacionamiento)
+        self.query = Queries(estacionamiento=self.estacionamiento, restauracion=restauracion)
 
         if self.query.data_base.connection:
             # Crea la ventana principal

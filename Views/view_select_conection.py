@@ -5,6 +5,8 @@ import tkinter as tk
 from tkinter import ttk
 from tkinter import StringVar
 from tkinter import PhotoImage
+from queue import Empty, Queue
+from threading import Thread
 
 from PIL import ImageTk, Image
 
@@ -33,6 +35,7 @@ class View_Conect:
         :return:
             - None
         """
+        self.en_actualizacion = False
         self.permiso = permiso
         self.user_name = user_name
         self.reportes = reportes
@@ -154,7 +157,9 @@ class View_Conect:
         self.estado_catalogo.grid(row=1, column=0)
         if self.permiso == 'admin':
             ttk.Button(seccion_botones, text='Administrar estacionamientos', command=self.abrir_administracion).grid(row=2, column=0, pady=5)
-            ttk.Label(seccion_botones, text='Administrar estacionamientos usa el archivo local.\nCargar información conecta a MariaDB.').grid(row=3, column=0, padx=5, pady=5)
+            self.boton_respaldo = ttk.Button(seccion_botones, text='Actualizar respaldo',
+                                             command=self.actualizar_respaldo)
+            self.boton_respaldo.grid(row=3, column=0, pady=5)
         self.actualizar_estacionamientos()
 
     def actualizar_estacionamientos(self, propagar_error=False):
@@ -164,6 +169,8 @@ class View_Conect:
         self.variable_estacionamiento.set(anterior if anterior in self.opciones_conexiones else (self.opciones_conexiones[0] if self.opciones_conexiones else ''))
         self.lista_desplegable_opciones.configure(state='readonly' if self.opciones_conexiones else 'disabled')
         self.boton_seleccionar.configure(state='normal' if self.opciones_conexiones else 'disabled')
+        if hasattr(self, 'boton_respaldo'):
+            self.boton_respaldo.configure(state='normal' if self.opciones_conexiones else 'disabled')
         self.estado_catalogo.configure(text='' if self.opciones_conexiones else 'No hay estacionamientos activos.')
 
     def abrir_administracion(self):
@@ -177,8 +184,52 @@ class View_Conect:
         except (PermissionError, ValueError, OSError):
             messagebox.showerror('Administración', 'No se pudo abrir la administración.')
 
+    def actualizar_respaldo(self):
+        from tkinter import messagebox, simpledialog
+        from Models.mariadb_local import ErrorRespaldo
+
+        nombre = self.variable_estacionamiento.get()
+        if self.en_actualizacion or not nombre:
+            return
+        password = simpledialog.askstring('Actualizar respaldo', 'Contraseña de la cuenta local de importación',
+                                          show='*', parent=self.panel_connect)
+        if not password:
+            return
+        self.boton_respaldo.configure(state='disabled')
+        self.boton_seleccionar.configure(state='disabled')
+        self.estado_catalogo.configure(text='Descargando y verificando el respaldo…')
+        self.en_actualizacion = True
+        respuesta = Queue(maxsize=1)
+
+        def actualizar():
+            try:
+                respuesta.put((self.select_controller.actualizar_respaldo(nombre, password), None))
+            except (ErrorRespaldo, ValueError) as error:
+                respuesta.put((None, str(error)))
+            except Exception:
+                respuesta.put((None, 'Revisa el buzón, el servidor local y la configuración de la estación.'))
+
+        def mostrar():
+            try:
+                resultado, error = respuesta.get_nowait()
+            except Empty:
+                self.panel_connect.after(150, mostrar)
+                return
+            self.en_actualizacion = False
+            self.actualizar_estacionamientos()
+            if error:
+                messagebox.showerror('No se pudo actualizar', error, parent=self.panel_connect)
+                return
+            corte = resultado['ultimo_inicio_corte'] or 'sin cortes registrados'
+            messagebox.showinfo('Respaldo actualizado',
+                                f'Último inicio de corte: {corte}\nAbre Cargar información para consultar el respaldo.',
+                                parent=self.panel_connect)
+
+        Thread(target=actualizar, daemon=True).start()
+        self.panel_connect.after(150, mostrar)
+
     def cargar_informacion(self):
-        if not self.variable_estacionamiento.get():
+        if self.en_actualizacion or not self.variable_estacionamiento.get():
             return
         self.desactivar()
         try:

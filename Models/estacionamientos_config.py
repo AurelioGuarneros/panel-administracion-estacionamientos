@@ -3,8 +3,11 @@ import copy
 import json
 import os
 import stat
+import sys
 from pathlib import Path
 import tempfile
+
+from Config.archivos_locales import reemplazar
 
 
 class ErrorValidacion(ValueError):
@@ -19,7 +22,8 @@ def exigir_admin(permiso):
 class EstacionamientosConfig:
     def __init__(self, ruta, permiso=None):
         self.permiso = permiso
-        self.raiz = Path(__file__).resolve().parents[1]
+        self.raiz = (Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False)
+                     else Path(__file__).resolve().parents[1])
         self.ruta = Path(ruta).resolve()
         if self.raiz not in self.ruta.parents:
             raise ErrorValidacion('La configuración debe estar dentro de integración.')
@@ -83,19 +87,7 @@ class EstacionamientosConfig:
                         for atributo in atributos:
                             os.setxattr(temporal, atributo, os.getxattr(self.ruta, atributo))
                 os.fsync(archivo.fileno())
-            if os.name == 'nt':
-                # ReplaceFileW conserva la DACL del destino; no ignorar fallos
-                # al combinar los metadatos de seguridad.
-                import ctypes
-                from ctypes import wintypes
-                reemplazar = ctypes.WinDLL('kernel32', use_last_error=True).ReplaceFileW
-                reemplazar.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPCWSTR,
-                                       wintypes.DWORD, wintypes.LPVOID, wintypes.LPVOID]
-                reemplazar.restype = wintypes.BOOL
-                if not reemplazar(str(self.ruta), temporal, None, 0, None, None):
-                    raise ctypes.WinError(ctypes.get_last_error())
-            else:
-                os.replace(temporal, self.ruta)
+            reemplazar(self.ruta, temporal)
         finally:
             if temporal and os.path.exists(temporal):
                 os.unlink(temporal)

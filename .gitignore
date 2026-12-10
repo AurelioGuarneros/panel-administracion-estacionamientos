@@ -58,3 +58,6 @@ dist/
 # Temporales de pruebas
 /tests/tmp*/
 /tests/.tmp*/
+
+# Bloqueo local para el alta inicial
+**/.alta-administrador.lock/
