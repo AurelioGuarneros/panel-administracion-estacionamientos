@@ -58,9 +58,17 @@ def probar(perfil, carpeta, filas):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temporal:
         raiz = Path(temporal)
-        probar(leer_perfil(), raiz / 'linux', 1)
-        # Sustituye únicamente el lanzador wsl.exe: socat, canales, PyMySQL, permisos y
-        # las invocaciones sudo del perfil Windows trabajan aquí con procesos reales.
-        with patch('Models.transporte_wsl.comando_wsl', side_effect=lambda _, *argumentos: list(argumentos)):
-            probar(leer_perfil_wsl('PanelEstacionamientos'), raiz / 'wsl', 2)
-    print('OK: IMAP ficticio, importación Linux y por tubería, sudo, consultas MariaDB y deduplicación.')
+        if sys.platform == 'win32':
+            from Tools.configurar_wsl import vincular
+
+            distribucion = sys.argv[1]
+            vincular(distribucion, raiz / 'vinculo.json')
+            probar(leer_perfil_wsl(distribucion), raiz / 'wsl', 1)
+            probar(leer_perfil_wsl(distribucion), raiz / 'wsl-segunda', 2)
+        else:
+            probar(leer_perfil(), raiz / 'linux', 1)
+            # Únicamente sustituye el lanzador wsl.exe; socat, PyMySQL, sudo y
+            # MariaDB trabajan con los procesos y las cuentas reales del contenedor.
+            with patch('Models.transporte_wsl.comando_wsl', side_effect=lambda _, *argumentos: list(argumentos)):
+                probar(leer_perfil_wsl('PanelEstacionamientos'), raiz / 'wsl', 2)
+    print('OK: IMAP ficticio, importación, sudo, consultas MariaDB y deduplicación.')
