@@ -30,10 +30,9 @@ class AdminSinMariaDBTests(unittest.TestCase):
             'host': 'host.invalid', 'user': 'usuario_db_ficticio',
             'password': 'clave_db_ficticia', 'iv': 'iv_ficticio',
         }]}), encoding='utf-8')
-        self.pendientes = []
         self.ventana = MagicMock()
-        self.ventana.after_idle.side_effect = self.pendientes.append
-        self.ventana.mainloop.side_effect = lambda: [accion() for accion in self.pendientes]
+        self.ventana.winfo_screenwidth.return_value = 1280
+        self.ventana.winfo_screenheight.return_value = 800
 
     def ruta(self, instancia, tipo, clave):
         return str(self.usuarios if clave == 'user_settings_file' else self.catalogo)
@@ -60,7 +59,14 @@ class AdminSinMariaDBTests(unittest.TestCase):
             for nombre in ('ttk', 'StringVar', 'PhotoImage', 'Image', 'ImageTk'):
                 pila.enter_context(patch.object(selector, nombre, MagicMock()))
             selector.StringVar.return_value.get.return_value = ''
-            pila.enter_context(patch('Views.view_admin_estacionamientos.tk.Toplevel', return_value=MagicMock()))
+            selector.ttk.Frame.return_value.winfo_width.return_value = 700
+
+            def abrir_desde_boton(*args, **kwargs):
+                boton = next(c for c in selector.ttk.Button.call_args_list
+                             if c.kwargs.get('text') == 'Administrar estacionamientos')
+                boton.kwargs['command']()
+
+            self.ventana.mainloop.side_effect = abrir_desde_boton
             construir = pila.enter_context(patch.object(ViewAdminEstacionamientos, 'construir'))
             error = pila.enter_context(patch('tkinter.messagebox.showerror'))
             pila.enter_context(patch('builtins.print'))
@@ -68,7 +74,7 @@ class AdminSinMariaDBTests(unittest.TestCase):
             login.get_data('admin_ficticio', 'clave_ficticia')
             construir.assert_called_once()
             self.assertEqual(construir.call_args.args[0][0]['name_config'], 'Demo')
-            self.ventana.after_idle.assert_called_once()
+            self.ventana.mainloop.assert_called_once()
             error.assert_not_called()
 
     def test_reporte_solo_se_abre_al_solicitar_conexion(self):
@@ -78,7 +84,7 @@ class AdminSinMariaDBTests(unittest.TestCase):
             reporte.assert_not_called()
             controlador.conectar('Demo', 'Nombre ficticio', {})
             reporte.assert_called_once_with(user_name='Nombre ficticio', estacionamiento='Demo',
-                                            reportes={}, admin=True)
+                                            reportes={}, admin=True, container=None)
 
     def test_usuario_normal_conserva_su_acceso_original_a_reportes(self):
         self.usuario['Permits'] = 'normal'

@@ -52,7 +52,7 @@ class ActualizadorRespaldos:
         )
 
         import sys
-        if getattr(sys, 'frozen', False):
+        if sys.platform == 'win32' and getattr(sys, 'frozen', False):
             from Tools.entorno_windows import datos_usuario
             self.directorio = datos_usuario() / 'estado'
 

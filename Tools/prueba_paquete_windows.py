@@ -17,7 +17,7 @@ def ejecutar(informe):
     import tkinter as tk
     from ttkthemes import ThemedStyle
     from tkcalendar import DateEntry
-    from tkinter import messagebox
+    from tkinter import messagebox, ttk
     if sys.platform == "win32":
         import win32com.client
     with tempfile.TemporaryDirectory(prefix='panel-smoke-') as temporal:
@@ -53,14 +53,23 @@ def ejecutar(informe):
                 vista.window_login.update()
                 assert not errores_tk, 'Error en callback de Tk'
                 assert len([w for w in vista.window_login.winfo_children() if isinstance(w, tk.Toplevel)]) >= 1
-                ventanas = []
-                def buscar(widget):
+                def widgets(widget):
                     for hijo in widget.winfo_children():
-                        if isinstance(hijo, tk.Toplevel):
-                            ventanas.append(hijo.title())
-                        buscar(hijo)
-                buscar(vista.window_login)
-                assert 'Administrar estacionamientos' in ventanas
+                        yield hijo
+                        yield from widgets(hijo)
+
+                def abrir(texto):
+                    boton = next(w for w in widgets(vista.window_login)
+                                 if isinstance(w, ttk.Button) and w.cget('text') == texto)
+                    boton.invoke()
+                    vista.window_login.update()
+                    assert not errores_tk, errores_tk
+
+                abrir('Administrar estacionamientos')
+                assert any(isinstance(w, ttk.Treeview) and len(w.get_children()) >= 12
+                           for w in widgets(vista.window_login))
+                abrir('Estado de actualización')
+                assert any(isinstance(w, ttk.Treeview) for w in widgets(vista.window_login))
                 vista.window_login.destroy()
             finally:
                 os.chdir(cwd)
