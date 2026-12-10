@@ -21,6 +21,8 @@ if ! timeout --kill-after=10s 180s xvfb-run -a -e /dev/stderr "/usr/bin/$paquete
     fi
     exit 1
 fi
+# El informe ficticio se genera con umask privado dentro del contenedor.
+chmod 0644 "$artefactos/prueba-$arquitectura.json"
 mkdir -p "$datos/Config/config_files"
 printf 'configuracion ficticia\n' > "$datos/Config/config_files/user_settings.json"
 printf 'datos ficticios\n' > "$datos/testigo.sqlite3"
