@@ -30,10 +30,11 @@ try {
     Ejecutar $python @('-m', 'pip', 'install', '-r', 'requirements.txt', 'pyinstaller==6.17.0')
     Ejecutar $python @('-m', 'pip', 'check')
     Ejecutar $python @('-m', 'unittest', 'discover', '-s', 'tests', '-v')
+    $imagenes = Join-Path $root 'Public\Images'
     Ejecutar $python @('-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir',
         '--windowed', '--name', 'PanelEstacionamientos', '--distpath', (Join-Path $build 'payload'),
         '--workpath', (Join-Path $build 'pyinstaller'), '--specpath', $build, '--paths', $root,
-        '--add-data', 'Public/Images;Public/Images', '--collect-all', 'ttkthemes',
+        '--add-data', "$imagenes;Public/Images", '--collect-all', 'ttkthemes',
         '--collect-data', 'tkcalendar', '--hidden-import', 'babel.numbers',
         'empaquetado/windows/panel_windows.py')
     $payload = Join-Path $build 'payload\PanelEstacionamientos'
