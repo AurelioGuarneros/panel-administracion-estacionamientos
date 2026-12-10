@@ -19,15 +19,15 @@ CORREO = 'origen@example.invalid'
 
 def respaldo(filas):
     columnas = {
-        'Entradas': 'id int PRIMARY KEY, Entrada datetime, Salida datetime',
-        'PagosPens': 'id int PRIMARY KEY, padre int, FOREIGN KEY (padre) REFERENCES Pensionados(id)',
-        'MovsUsuarios': 'id int PRIMARY KEY, padre int, FOREIGN KEY (padre) REFERENCES Usuarios(id)',
-        'MovimientosPens': 'id int PRIMARY KEY, padre int, FOREIGN KEY (padre) REFERENCES Pensionados(id)',
+        'Entradas': '`id` int PRIMARY KEY, `Entrada` datetime, `Salida` datetime',
+        'PagosPens': '`id` int PRIMARY KEY, `padre` int, FOREIGN KEY (`padre`) REFERENCES `Pensionados` (`id`)',
+        'MovsUsuarios': '`id` int PRIMARY KEY, `padre` int, FOREIGN KEY (`padre`) REFERENCES `Usuarios` (`id`)',
+        'MovimientosPens': '`id` int PRIMARY KEY, `padre` int, FOREIGN KEY (`padre`) REFERENCES `Pensionados` (`id`)',
     }
     tablas = ('Cortes', 'Entradas', 'Pensionados', 'Usuarios', 'MovimientosPens', 'MovsUsuarios', 'PagosPens')
     sql = f'CREATE DATABASE IF NOT EXISTS `{BASE}`; USE `{BASE}`;\n'
     for tabla in tablas:
-        sql += f'CREATE TABLE `{tabla}` ({columnas.get(tabla, "id int PRIMARY KEY")}) ENGINE=InnoDB;\n'
+        sql += f'CREATE TABLE `{tabla}` ({columnas.get(tabla, "`id` int PRIMARY KEY")}) ENGINE=InnoDB;\n'
     for fila in range(1, filas + 1):
         sql += f"INSERT INTO Entradas VALUES ({fila}, '2026-11-01 12:00:00', '2026-11-01 12:30:00');\n"
     return zip_ficticio(sql)
@@ -55,11 +55,12 @@ def probar(perfil, carpeta, filas):
     assert servicio.obtener_ultima_importacion(NOMBRE)['uid'] == str(filas)
 
 
-with tempfile.TemporaryDirectory() as temporal:
-    raiz = Path(temporal)
-    probar(leer_perfil(), raiz / 'linux', 1)
-    # Sustituye únicamente el lanzador wsl.exe: socat, canales, PyMySQL, permisos y
-    # las invocaciones sudo del perfil Windows trabajan aquí con procesos reales.
-    with patch('Models.transporte_wsl.comando_wsl', side_effect=lambda _, *argumentos: list(argumentos)):
-        probar(leer_perfil_wsl('PanelEstacionamientos'), raiz / 'wsl', 2)
-print('OK: IMAP ficticio, importación Linux y por tubería, sudo, consultas MariaDB y deduplicación.')
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as temporal:
+        raiz = Path(temporal)
+        probar(leer_perfil(), raiz / 'linux', 1)
+        # Sustituye únicamente el lanzador wsl.exe: socat, canales, PyMySQL, permisos y
+        # las invocaciones sudo del perfil Windows trabajan aquí con procesos reales.
+        with patch('Models.transporte_wsl.comando_wsl', side_effect=lambda _, *argumentos: list(argumentos)):
+            probar(leer_perfil_wsl('PanelEstacionamientos'), raiz / 'wsl', 2)
+    print('OK: IMAP ficticio, importación Linux y por tubería, sudo, consultas MariaDB y deduplicación.')

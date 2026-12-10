@@ -8,7 +8,7 @@ import sys
 destino = Path(sys.argv[1])
 recuperacion = destino / 'usr/lib/panel-estacionamientos/recuperacion'
 modulos = [
-    'Models/configuracion_respaldos.py', 'Models/bloqueo_respaldos.py',
+    'Models/__init__.py', 'Tools/__init__.py', 'Models/configuracion_respaldos.py', 'Models/bloqueo_respaldos.py',
     'Tools/asociaciones_recuperacion.py', 'Tools/catalogo_inicial.py',
     'Tools/archivos_configuracion.py', 'Tools/recuperar_catalogo.py',
     'deployment/trixie/preparar_sistema.py', 'deployment/trixie/actualizar_autorizaciones.py',

@@ -54,3 +54,16 @@ class TransporteWslTests(unittest.TestCase):
             perfil_leido = leer_perfil_wsl('PanelEstacionamientos')
         self.assertEqual(perfil_leido, dict(perfil, _distribucion_wsl='PanelEstacionamientos'))
         ejecutar.assert_called_once_with('PanelEstacionamientos', '/usr/bin/panel-estacionamientos-recuperacion', 'perfil')
+
+    def test_vista_acepta_vinculo_sin_pedir_clave_ni_llamar_a_wsl_en_tk(self):
+        from Views.view_estado_actualizaciones import ViewEstadoActualizaciones
+
+        with tempfile.TemporaryDirectory() as tmp:
+            destino = Path(tmp) / 'recuperacion-wsl.json'
+            destino.write_text('{"distribucion":"PanelEstacionamientos"}')
+            vista = ViewEstadoActualizaciones.__new__(ViewEstadoActualizaciones)
+            with patch('sys.platform', 'win32'), \
+                    patch('Models.configuracion_respaldos.ruta_vinculo_wsl', return_value=destino), \
+                    patch('Models.configuracion_respaldos.leer_perfil_wsl') as leer:
+                self.assertTrue(vista.solicitar_clave_correo())
+                leer.assert_not_called()

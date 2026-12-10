@@ -131,10 +131,14 @@ class ViewEstadoActualizaciones:
         import json
         import os
         import tempfile
-        from pathlib import Path
+        import sys
+        from Models.configuracion_respaldos import ruta_perfil, ruta_vinculo_wsl
 
-        carpeta = Path.home() / ".config/panel-estacionamientos"
-        activo = carpeta / "recuperacion.json"
+        if sys.platform == 'win32' and ruta_vinculo_wsl().is_file():
+            # El trabajador valida el perfil en WSL sin bloquear la interfaz.
+            return True
+        activo = ruta_perfil()
+        carpeta = activo.parent
         anterior = carpeta / "recuperacion.json.respaldo"
 
         origen = activo if activo.exists() else anterior

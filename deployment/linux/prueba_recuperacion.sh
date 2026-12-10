@@ -39,6 +39,7 @@ panel-estacionamientos-recuperacion preparar --usuario "$usuario" --perfil "$per
 panel-estacionamientos-recuperacion preparar --usuario "$usuario" --perfil "$perfil" --instalar
 cmp "$perfil" "$temporal/perfil.json"
 visudo -cf /etc/sudoers.d/panel-estacionamientos
+runuser -u "$usuario" -- /usr/bin/sudo -n -l -- /usr/local/sbin/panel-activar-seguro   db_PUNTO_SANTA_ROSA_PV 0000000000000000000000000000000000000000000000000000000000000000
 chmod 0755 "$(dirname "$python")/../.."
 test -x /usr/local/sbin/panel-activar-seguro
 timeout --kill-after=10s 120s runuser -u "$usuario" -- "$python" deployment/linux/prueba_recuperacion.py > "$salida"
