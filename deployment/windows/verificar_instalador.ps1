@@ -20,6 +20,10 @@ $pathOriginal = $env:PATH
 try {
     $env:PATH = "$env:SystemRoot/system32;$env:SystemRoot"
     Ejecutar "$app/PanelEstacionamientos.exe" "--smoke-test `"$informe`""
+} catch {
+    $log = Join-Path $datos 'logs/errores.log'
+    if (Test-Path $log) { Get-Content $log | Write-Host }
+    throw
 } finally { $env:PATH = $pathOriginal }
 if (!(Test-Path $informe)) { throw 'Falta informe de prueba del ejecutable' }
 New-Item -ItemType Directory -Force $datos | Out-Null

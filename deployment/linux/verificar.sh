@@ -15,7 +15,12 @@ export XDG_DATA_HOME="$temporal/datos"
 datos="$XDG_DATA_HOME/$paquete/datos"
 dpkg -i "${deb[0]}"
 test -f "/usr/share/applications/$paquete.desktop"
-timeout --kill-after=10s 180s xvfb-run -a "/usr/bin/$paquete" --smoke-test "$artefactos/prueba-$arquitectura.json"
+if ! timeout --kill-after=10s 180s xvfb-run -a -e /dev/stderr "/usr/bin/$paquete" --smoke-test "$artefactos/prueba-$arquitectura.json"; then
+    if [[ -f "$datos/logs/errores.log" ]]; then
+        cat "$datos/logs/errores.log" >&2
+    fi
+    exit 1
+fi
 mkdir -p "$datos/Config/config_files"
 printf 'configuracion ficticia\n' > "$datos/Config/config_files/user_settings.json"
 printf 'datos ficticios\n' > "$datos/testigo.sqlite3"
