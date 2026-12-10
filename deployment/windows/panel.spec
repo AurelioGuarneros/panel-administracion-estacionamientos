@@ -9,7 +9,7 @@ for nombre in ('path_files_settings', 'user_settings', 'database_connection_conf
     datos.append((str(raiz / f'Config/config_files/{nombre}.json.example'), 'Config/config_files'))
 for nombre in ('logo_pase.jpg', 'icono_desconectar.png', 'icono_salir.png', 'icono_borrar.png', 'icono_calendario.png'):
     datos.append((str(raiz / 'Public/Images' / nombre), 'Public/Images'))
-binarios, ocultos = [], ['babel.numbers']
+binarios, ocultos = [], ['babel.numbers', 'PIL._tkinter_finder']
 windows = sys.platform == 'win32'
 if windows:
     ocultos += ['win32com.client', 'pythoncom', 'pywintypes']
