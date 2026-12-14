@@ -28,8 +28,10 @@ def inspeccionar(conexion, cursor, base, consulta=False):
                    'FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=%s '
                    'AND REFERENCED_TABLE_SCHEMA IS NOT NULL', (base,))
     relaciones = cursor.fetchall()
-    if (any(esquema != base for _, _, esquema in relaciones)
-            or {(tabla, ref) for tabla, ref, _ in relaciones} != RELACIONES_OBLIGATORIAS):
+    # Con lower_case_table_names=2, InnoDB puede devolver el esquema de la FK en minúsculas.
+    esperadas = {(tabla.casefold(), ref.casefold()) for tabla, ref in RELACIONES_OBLIGATORIAS}
+    if (any(esquema.casefold() != base.casefold() for _, _, esquema in relaciones)
+            or {(tabla.casefold(), ref.casefold()) for tabla, ref, _ in relaciones} != esperadas):
         raise RuntimeError('El esquema contiene relaciones ajenas al respaldo esperado.')
     conteo = verificar_integridad(conexion, base, consulta=consulta)
     if 'Cambios' in nombres:
