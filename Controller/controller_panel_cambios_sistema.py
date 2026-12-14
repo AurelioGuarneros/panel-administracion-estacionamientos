@@ -148,7 +148,7 @@ class Controller_Panel_Cambios_Sistema:
                 {'num_format': 'yyyy-mm-dd', 'bold': True, 'valign': 'vcenter', 'text_wrap': True, 'border': 1, 'pattern': 1, 'bg_color': 'white'})
 
             worksheet.insert_image(0, 0, imagen_path, {
-                                   'x_offset': 0, 'y_offset': 0, 'x_scale': 1, 'y_scale': 1})
+                                   'x_offset': 0, 'y_offset': 0, 'x_scale': 0.10, 'y_scale': 0.10})
 
             # Agregar título en CE - E3
             titulo = "REPORTE DE CAMBIOS DEL SISTEMA"

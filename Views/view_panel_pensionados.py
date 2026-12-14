@@ -608,14 +608,16 @@ class View_Panel_Pensionados:
         ##########################################################################################################
         ##########################################################################################################
 
-        # Establecer tamaño mínimo de la ventana
-        ancho_min = notebook_consulta_pensionados.winfo_width()
-        alto_min = notebook_consulta_pensionados.winfo_height()
-        self.panel.wm_minsize(ancho_min, alto_min)
+        # Establecer tamaño mínimo de la ventana (solo si es ventana independiente;
+        # en modo embebido self.panel es un Frame y no admite métodos wm_*)
+        if not self.embebido:
+            ancho_min = notebook_consulta_pensionados.winfo_width()
+            alto_min = notebook_consulta_pensionados.winfo_height()
+            self.panel.wm_minsize(ancho_min, alto_min)
 
-        ancho_max = self.panel.winfo_screenwidth()
-        alto_max = self.panel.winfo_screenheight()
-        self.panel.wm_maxsize(ancho_max, alto_max)
+            ancho_max = self.panel.winfo_screenwidth()
+            alto_max = self.panel.winfo_screenheight()
+            self.panel.wm_maxsize(ancho_max, alto_max)
 
     def view_tabla(self):
         """

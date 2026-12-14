@@ -370,6 +370,37 @@ class ActualizadorRespaldos:
                        respaldo.get('buzon',''),str(respaldo.get('archivo','')),respaldo.get('sha256',''),respaldo.get('recepcion')))
         self.registrar_comprobacion(nombre, estado)
 
+    # Mensajes RuntimeError propios cuyo texto es fijo y seguro de registrar.
+    _CAUSAS_SEGURAS = {'No se encontraron correos', 'No se encontró respaldo válido en el correo.',
+                       'Otra importación está preparando esta base.',
+                       'Temporal ocupada: se conserva para revisión.'}
+
+    def registrar_causa_error(self, nombre, fase, exc):
+        """Registra la causa detallada de un error de recuperación en
+        datos/logs/recuperacion.log, sin credenciales ni datos de clientes.
+
+        Se guarda el tipo de excepción y, solo para los errores de validación
+        propios (ValueError, con mensajes fijos de este código) o RuntimeError
+        de la lista segura, también el mensaje. De cualquier otra excepción
+        solo se guarda su tipo, porque su texto podría contener datos de la
+        conexión. Los mensajes genéricos que ve el usuario no cambian.
+        """
+        try:
+            from datetime import datetime, timezone
+            mensaje = ''
+            if isinstance(exc, ValueError) or (isinstance(exc, RuntimeError) and str(exc) in self._CAUSAS_SEGURAS):
+                mensaje = str(exc)[:300]
+            carpeta = self.directorio / 'logs'
+            carpeta.mkdir(parents=True, exist_ok=True)
+            archivo = carpeta / 'recuperacion.log'
+            if archivo.exists() and archivo.stat().st_size > 1024 * 1024:
+                archivo.replace(carpeta / 'recuperacion-anteriores.log')
+            with archivo.open('a', encoding='utf-8') as salida:
+                salida.write(f"{datetime.now(timezone.utc).isoformat()} {nombre} {fase} "
+                             f"{type(exc).__name__} {mensaje}\n")
+        except Exception:
+            pass
+
     def descargar_respaldo(self, nombre):
         """Busca por UID descendente; valida remitente, CRC, estructura y SQL sin ejecutar."""
         from email.utils import parseaddr
@@ -421,12 +452,14 @@ class ActualizadorRespaldos:
                                     'fecha':mensaje.get('Date',''),'recepcion':time.mktime(recibido) if recibido else None}
                         self.registrar_evento(nombre,'descarga','ZIP y SQL validados',respaldo)
                         return respaldo
-                    except (ValueError,UnicodeError, zipfile.BadZipFile, RuntimeError):
+                    except (ValueError,UnicodeError, zipfile.BadZipFile, RuntimeError) as exc:
+                        self.registrar_causa_error(nombre, 'validacion_respaldo', exc)
                         continue
                     finally:
                         ruta.unlink(missing_ok=True)
             raise RuntimeError('No se encontró respaldo válido en el correo.')
-        except Exception:
+        except Exception as exc:
+            self.registrar_causa_error(nombre, 'descarga', exc)
             with contextlib.suppress(Exception):
                 self.registrar_evento(nombre,'descarga','Error de actualización; revisar configuración, correo o temporal')
             raise
@@ -549,7 +582,8 @@ class ActualizadorRespaldos:
             self.activar_preparacion(nombre,respaldo['uid'],respaldo['archivo'],respaldo['sha256'])
             self.registrar_evento(nombre,'importacion','Importado y activado',respaldo)
             return respaldo
-        except Exception:
+        except Exception as exc:
+            self.registrar_causa_error(nombre, 'importacion', exc)
             self.registrar_evento(nombre,'importacion','Error de importación; revisar temporal o auxiliar',respaldo)
             raise
 

@@ -273,7 +273,7 @@ class Controller_Panel_Pensionados:
                 {'bold': True, 'font_size': 12, 'align': 'center', 'bg_color': '#D9D9D9', 'border': 1})
 
             worksheet.insert_image(0, 0, imagen_path, {
-                                   'x_offset': 0, 'y_offset': 0, 'x_scale': 1, 'y_scale': 1})
+                                   'x_offset': 0, 'y_offset': 0, 'x_scale': 0.10, 'y_scale': 0.10})
 
             # Agregar título en CE - E3
             titulo = "REPORTE PENSIONADOS"

@@ -150,7 +150,7 @@ class Controller_Panel_Ingresos_Pensiones:
                 {'num_format': 'yyyy-mm-dd hh:mm:ss', 'bold': True, 'valign': 'vcenter', 'text_wrap': True, 'border': 1, 'pattern': 1, 'bg_color': 'white'})
 
             worksheet.insert_image(0, 0, imagen_path, {
-                                   'x_offset': 0, 'y_offset': 0, 'x_scale': 1, 'y_scale': 1})
+                                   'x_offset': 0, 'y_offset': 0, 'x_scale': 0.10, 'y_scale': 0.10})
 
             # Agregar título en CE - E3
             titulo = "REPORTE INGRESOS DE PENSIONES"
@@ -285,7 +285,7 @@ class Controller_Panel_Ingresos_Pensiones:
             worksheet_2.set_landscape()
 
             worksheet_2.insert_image(
-                0, 0, imagen_path, {'x_offset': 0, 'y_offset': 0, 'x_scale': 1, 'y_scale': 1})
+                0, 0, imagen_path, {'x_offset': 0, 'y_offset': 0, 'x_scale': 0.10, 'y_scale': 0.10})
             titulo = F"REPORTE PENSIONADOS ACTIVOS -> {self.parametros['MES']}"
             worksheet_2.merge_range('A1:G1', titulo, formato_titulo)
 
@@ -341,7 +341,7 @@ class Controller_Panel_Ingresos_Pensiones:
             worksheet_3.set_landscape()
 
             worksheet_3.insert_image(
-                0, 0, imagen_path, {'x_offset': 0, 'y_offset': 0, 'x_scale': 1, 'y_scale': 1})
+                0, 0, imagen_path, {'x_offset': 0, 'y_offset': 0, 'x_scale': 0.10, 'y_scale': 0.10})
 
             titulo = F"REPORTE PENSIONADOS INACTIVOS -> {self.parametros['MES']}"
             worksheet_3.merge_range('A1:G1', titulo, formato_titulo)
