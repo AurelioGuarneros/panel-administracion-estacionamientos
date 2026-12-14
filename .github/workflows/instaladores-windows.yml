@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   windows:
-    if: github.ref == 'refs/heads/version-funcional-jorge-raspberry'
+    if: github.ref == 'refs/heads/version-funcional-jorge-raspberry' && !contains(github.event.head_commit.message || '', '[diagnostico-windows]')
     runs-on: windows-2022
     timeout-minutes: 40
     steps:
@@ -48,7 +48,7 @@ jobs:
             dist/instaladores/prueba-windows.json
           if-no-files-found: ignore
   linux:
-    if: github.ref == 'refs/heads/version-funcional-jorge-raspberry'
+    if: github.ref == 'refs/heads/version-funcional-jorge-raspberry' && !contains(github.event.head_commit.message || '', '[diagnostico-windows]')
     strategy:
       fail-fast: false
       matrix:
@@ -83,7 +83,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   windows-wsl:
-    if: github.ref == 'refs/heads/version-funcional-jorge-raspberry'
+    if: github.ref == 'refs/heads/version-funcional-jorge-raspberry' && !contains(github.event.head_commit.message || '', '[diagnostico-windows]')
     needs: linux
     # El hipervisor anidado depende del runner. La prueba Linux anterior
     # verifica de forma obligatoria el mismo transporte contra MariaDB real.

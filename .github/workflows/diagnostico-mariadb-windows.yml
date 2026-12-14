@@ -1,0 +1,42 @@
+name: Diagnóstico MariaDB nativo para Windows
+on:
+  push:
+    branches: [version-funcional-jorge-raspberry]
+    paths:
+      - '.github/workflows/diagnostico-mariadb-windows.yml'
+      - 'deployment/windows/prueba_mariadb_nativo.py'
+permissions:
+  contents: read
+jobs:
+  maria-nativo:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.9'
+          architecture: x64
+      - name: Descargar la distribución ZIP de MariaDB
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'mariadb-11.4.14-winx64.zip'
+          Invoke-WebRequest 'https://archive.mariadb.org/mariadb-11.4.14/winx64-packages/mariadb-11.4.14-winx64.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '9D9B410EB7B65F6616F29D933D76EE90CF7AF4BA179A2D437E0F09F5BF6650DF') {
+            throw 'SHA256 de MariaDB incorrecto'
+          }
+          Expand-Archive $zip (Join-Path $env:RUNNER_TEMP 'mariadb')
+      - name: Probar aislamiento, restauración y reinicio del proceso
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install PyMySQL==1.2.3
+          $distribucion = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'mariadb') -Directory | Select-Object -First 1
+          python deployment/windows/prueba_mariadb_nativo.py $distribucion.FullName prueba-mariadb-nativo.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: diagnostico-mariadb-nativo
+          path: prueba-mariadb-nativo.json
+          if-no-files-found: error
