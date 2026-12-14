@@ -5,7 +5,7 @@ import re
 import subprocess
 from uuid import uuid4
 
-from activador_respaldos import verificar_integridad
+from activador_respaldos import RELACIONES_OBLIGATORIAS, verificar_integridad
 from Models.bloqueo_respaldos import bloqueo
 from Models.mariadb_windows import binario, conectar, directorio, motor
 from Models.sql_respaldo import TABLAS
@@ -16,7 +16,7 @@ MARCA = '_panel_respaldo'
 def inspeccionar(conexion, cursor, base, consulta=False):
     cursor.execute('SELECT TABLE_NAME, TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s', (base,))
     nombres = {nombre for nombre, tipo in cursor.fetchall() if tipo == 'BASE TABLE'}
-    if nombres - TABLAS - ({MARCA} if consulta else set()):
+    if nombres - TABLAS - {MARCA}:
         raise RuntimeError('Hay tablas ajenas al Panel.')
     cursor.execute('SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=%s', (base,))
     if cursor.fetchone()[0]:
@@ -24,10 +24,13 @@ def inspeccionar(conexion, cursor, base, consulta=False):
     cursor.execute('SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA=%s', (base,))
     if cursor.fetchone()[0] and not consulta:
         raise RuntimeError('El respaldo contiene vistas.')
-    cursor.execute('SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=%s '
-                   'AND REFERENCED_TABLE_SCHEMA IS NOT NULL AND REFERENCED_TABLE_SCHEMA<>%s', (base, base))
-    if cursor.fetchone()[0]:
-        raise RuntimeError('El esquema contiene relaciones externas.')
+    cursor.execute('SELECT TABLE_NAME, REFERENCED_TABLE_NAME, REFERENCED_TABLE_SCHEMA '
+                   'FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=%s '
+                   'AND REFERENCED_TABLE_SCHEMA IS NOT NULL', (base,))
+    relaciones = cursor.fetchall()
+    if (any(esquema != base for _, _, esquema in relaciones)
+            or {(tabla, ref) for tabla, ref, _ in relaciones} != RELACIONES_OBLIGATORIAS):
+        raise RuntimeError('El esquema contiene relaciones ajenas al respaldo esperado.')
     conteo = verificar_integridad(conexion, base, consulta=consulta)
     if 'Cambios' in nombres:
         cursor.execute(f'SELECT COUNT(*) FROM `{base}`.`Cambios`')
@@ -40,8 +43,9 @@ def respaldar(base, sello):
     carpeta = directorio() / 'resguardos'
     carpeta.mkdir(exist_ok=True)
     archivo = carpeta / (base + '_' + sello + '.sql')
+    salida = archivo.open('xb')
     try:
-        with archivo.open('xb') as salida:
+        with salida:
             proceso = subprocess.run(
                 [str(binario('mariadb-dump')), '--no-defaults', '--host=127.0.0.1',
                  f'--port={puerto}', '--user=panel_activador', '--single-transaction', base],
@@ -79,7 +83,7 @@ def activar(perfil, base, huella):
                 inspeccionar(conexion, c, base, consulta=True)
                 return
         preparado, nuevas = inspeccionar(conexion, c, temporal)
-        c.execute('SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=%s', (base,))
+        c.execute('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s', (base,))
         previas = set()
         if c.fetchone()[0]:
             vigente, previas = inspeccionar(conexion, c, base, consulta=True)
@@ -93,7 +97,12 @@ def activar(perfil, base, huella):
             respaldar(base, sello)
             c.execute(f'CREATE DATABASE `{anterior}`')
         else:
-            c.execute(f'CREATE DATABASE `{base}`')
+            c.execute(f'CREATE DATABASE IF NOT EXISTS `{base}`')
+        if MARCA in nuevas:
+            c.execute(f'SELECT sha256 FROM `{temporal}`.`{MARCA}`')
+            if c.fetchall() != ((huella,),):
+                raise RuntimeError('La huella de la base preparada no coincide.')
+            c.execute(f'DROP TABLE `{temporal}`.`{MARCA}`')
         c.execute(f'CREATE TABLE `{temporal}`.`{MARCA}` (sha256 CHAR(64) NOT NULL, '
                   'activado TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)) ENGINE=InnoDB')
         c.execute(f'INSERT INTO `{temporal}`.`{MARCA}` VALUES (%s,DEFAULT)', (huella,))

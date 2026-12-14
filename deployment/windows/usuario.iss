@@ -25,6 +25,8 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; Flags: checkedonce
 [Files]
 Source: "..\..\dist\PanelEstacionamientos\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+[InstallDelete]
+Type: files; Name: "{group}\Configurar recuperación de respaldos (WSL2).lnk"
 [Icons]
 Name: "{group}\Panel de Estacionamientos"; Filename: "{app}\PanelEstacionamientos.exe"
 Name: "{group}\Configurar recuperación de respaldos"; Filename: "{app}\PanelEstacionamientos.exe"; Parameters: "--configurar-recuperacion"

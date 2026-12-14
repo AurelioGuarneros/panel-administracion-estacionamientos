@@ -8,6 +8,7 @@ sys.path[:0] = [str(RAIZ), str(RAIZ / 'tests'), str(RAIZ / 'deployment/linux')]
 
 from Models.mariadb_windows import directorio
 from prueba_recuperacion import BASE, CORREO, NOMBRE, probar
+from test_recuperacion_respaldos import perfil_ficticio
 from Tools.configurar_recuperacion_windows import configurar, ruta
 from Tools.entorno_windows import datos_usuario
 
@@ -17,9 +18,14 @@ def preparar():
     catalogo.write_text(json.dumps({'settings': [
         {'id': BASE, 'database': BASE, 'email': CORREO, 'name_config': NOMBRE}
     ]}), encoding='utf-8')
-    perfil = configurar(imap={'host': 'correo.example.invalid', 'usuario': 'prueba@example.invalid',
-                              'password': 'solo-prueba-ficticia', 'carpeta': 'INBOX', 'puerto': 993},
-                         catalogo=catalogo)
+    perfil_anterior = perfil_ficticio()
+    perfil_anterior['estaciones'] = [{'id': BASE, 'database': BASE, 'email': CORREO, 'name_config': NOMBRE}]
+    perfil_anterior['imap']['password'] = 'solo-prueba-ficticia'
+    origen = datos_usuario() / 'prueba-perfil-origen.json'
+    originales = json.dumps(perfil_anterior).encode()
+    origen.write_bytes(originales)
+    perfil = configurar(origen=origen, catalogo=catalogo)
+    assert origen.read_bytes() == originales
     assert b'solo-prueba-ficticia' not in ruta().read_bytes()
     probar(perfil, datos_usuario() / 'prueba-primer-respaldo', 1)
     probar(perfil, datos_usuario() / 'prueba-segundo-respaldo', 2)

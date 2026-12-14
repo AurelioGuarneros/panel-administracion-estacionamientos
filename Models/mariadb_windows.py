@@ -2,6 +2,7 @@
 import atexit
 from contextlib import suppress
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -36,6 +37,7 @@ def guardar_privado(ruta, datos):
         try:
             archivo.write(cifrado)
             archivo.flush()
+            os.fsync(archivo.fileno())
         except BaseException:
             archivo.close()
             temporal.unlink(missing_ok=True)
@@ -111,6 +113,28 @@ def _cerrar(proceso, puerto, estado):
         proceso.wait(timeout=10)
 
 
+
+def _asignar_trabajo(proceso):
+    import win32api
+    import win32job
+
+    trabajo = win32job.CreateJobObject(None, None)
+    try:
+        clase = win32job.JobObjectExtendedLimitInformation
+        limites = win32job.QueryInformationJobObject(trabajo, clase)
+        limites['BasicLimitInformation']['LimitFlags'] |= win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        win32job.SetInformationJobObject(trabajo, clase, limites)
+        # PROCESS_SET_QUOTA | PROCESS_TERMINATE, requeridos por AssignProcessToJobObject.
+        proceso_handle = win32api.OpenProcess(0x0101, False, proceso.pid)
+        try:
+            win32job.AssignProcessToJobObject(trabajo, proceso_handle)
+        finally:
+            proceso_handle.Close()
+        return trabajo
+    except BaseException:
+        trabajo.Close()
+        raise
+
 def motor():
     global _MOTOR
     with _LOCK:
@@ -131,7 +155,9 @@ def motor():
                 [str(binario('mariadbd')), f'--defaults-file={configuracion}', '--console'],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 creationflags=subprocess.CREATE_NO_WINDOW)
+            trabajo = None
             try:
+                trabajo = _asignar_trabajo(proceso)
                 limite = time.monotonic() + 35
                 while time.monotonic() < limite and proceso.poll() is None:
                     try:
@@ -141,6 +167,7 @@ def motor():
                             if (Path(carpeta).resolve() != datos.resolve() or (caso, ip, infile) != (2, '127.0.0.1', 0)):
                                 raise RuntimeError('La instancia MariaDB no coincide con la configuración privada.')
                         _MOTOR = proceso, puerto, estado
+                        atexit.register(trabajo.Close)
                         atexit.register(_cerrar, proceso, puerto, estado)
                         return puerto, estado
                     except pymysql.err.OperationalError:
@@ -150,6 +177,8 @@ def motor():
                 if proceso.poll() is None:
                     proceso.terminate()
                     proceso.wait(timeout=10)
+                if trabajo is not None:
+                    trabajo.Close()
                 raise
 
 

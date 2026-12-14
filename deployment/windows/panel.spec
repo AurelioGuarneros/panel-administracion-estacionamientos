@@ -12,7 +12,8 @@ for nombre in ('logo_pase.jpg', 'icono_desconectar.png', 'icono_salir.png', 'ico
 binarios, ocultos = [], ['babel.numbers', 'PIL._tkinter_finder']
 windows = sys.platform == 'win32'
 if windows:
-    ocultos += ['win32com.client', 'pythoncom', 'pywintypes', 'win32crypt']
+    ocultos += ['win32com.client', 'pythoncom', 'pywintypes', 'win32crypt', 'win32job']
+excluidos = ['Models.transporte_wsl', 'Tools.configurar_wsl'] if windows else []
 
 for paquete in ('ttkthemes', 'tkcalendar', 'Crypto', 'babel', 'tzdata'):
     d, b, h = collect_all(paquete, include_py_files=False)
@@ -23,8 +24,8 @@ for paquete in ('Views', 'Controller', 'Models', 'Config', 'Tools'):
     ocultos += collect_submodules(paquete)
 a = Analysis([str(raiz / 'deployment/windows/arranque.py')], pathex=[str(raiz)],
              binaries=binarios, datas=[(origen, destino) for origen, destino in datos if Path(origen).suffix not in ('.py', '.pyw')],
-             hiddenimports=ocultos,
-             excludes=[], noarchive=False)
+             hiddenimports=[nombre for nombre in ocultos if nombre not in excluidos],
+             excludes=excluidos, noarchive=False)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='PanelEstacionamientos',
           debug=False, strip=False, upx=False, console=not windows)
