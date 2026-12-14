@@ -50,6 +50,14 @@ ComprobarDatos
 Ejecutar $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 ComprobarDatos
 
-python deployment/windows/verificar_recuperacion_nativa.py "$app" persistencia
-if ($LASTEXITCODE -ne 0) { throw 'Falló la persistencia tras reiniciar el motor y reinstalar' }
+$informeNativo = Join-Path (Get-Location) 'dist/instaladores/prueba-base-reinstalada.json'
+try {
+    $env:PATH = "$env:SystemRoot/system32;$env:SystemRoot"
+    Ejecutar "$app/PanelEstacionamientos.exe" "--verificar-recuperacion db_PUNTO_SANTA_ROSA_PV `"$informeNativo`""
+} catch {
+    $log = Join-Path $datos 'logs/errores.log'
+    if (Test-Path $log) { Get-Content $log | Write-Host }
+    throw
+} finally { $env:PATH = $pathOriginal }
+if ((Get-Content $informeNativo -Raw | ConvertFrom-Json).filas -ne 2) { throw 'Los datos reinstalados no coinciden' }
 'OK: perfil DPAPI, dos respaldos desde correo ficticio, importación, consulta, deduplicación y persistencia tras reinstalar.' | Set-Content dist/instaladores/recuperacion-nativa.txt

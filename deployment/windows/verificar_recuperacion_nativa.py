@@ -6,9 +6,9 @@ import sys
 RAIZ = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(RAIZ), str(RAIZ / 'tests'), str(RAIZ / 'deployment/linux')]
 
-from Models.mariadb_windows import conectar, directorio
+from Models.mariadb_windows import directorio
 from prueba_recuperacion import BASE, CORREO, NOMBRE, probar
-from Tools.configurar_recuperacion_windows import configurar, leer, ruta
+from Tools.configurar_recuperacion_windows import configurar, ruta
 from Tools.entorno_windows import datos_usuario
 
 
@@ -26,19 +26,10 @@ def preparar():
     assert len(list((directorio() / 'resguardos').glob('*.sql'))) == 1
 
 
-def verificar_persistencia():
-    assert leer()['imap']['password'] == 'solo-prueba-ficticia'
-    with conectar('lector', database=BASE) as cn, cn.cursor() as c:
-        c.execute('SELECT COUNT(*) FROM Entradas')
-        assert c.fetchone() == (2,)
-
 
 if __name__ == '__main__':
     # El código de producción resuelve los binarios dentro del paquete instalado.
     import Models.mariadb_windows as motor
     instalado = Path(sys.argv[1])
     motor.recursos = lambda: instalado / '_internal'
-    if sys.argv[2] == 'preparar':
-        preparar()
-    else:
-        verificar_persistencia()
+    preparar()

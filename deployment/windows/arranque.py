@@ -141,6 +141,19 @@ def configurar_windows():
     return 0
 
 
+def verificar_recuperacion(base, salida):
+    import json
+    from Models.configuracion_respaldos import conectar_local, leer_perfil
+
+    perfil = leer_perfil()
+    if base not in {e['database'] for e in perfil['estaciones']}:
+        raise PermissionError('La base no pertenece al perfil local.')
+    with conectar_local(perfil, 'lector', database=base) as conexion, conexion.cursor() as cursor:
+        cursor.execute('SELECT COUNT(*) FROM Entradas')
+        cantidad, = cursor.fetchone()
+    Path(salida).write_text(json.dumps({'filas': cantidad}), encoding='utf-8')
+
+
 if __name__ == '__main__':
     try:
         if sys.platform != 'win32':
@@ -155,6 +168,8 @@ if __name__ == '__main__':
             args = parser.parse_args(sys.argv[2:])
             configurar(raiz=datos_usuario(), catalogo=args.catalogo)
             print('Perfil privado creado. Continúa con la preparación de MariaDB y del auxiliar.')
+        elif sys.platform == 'win32' and sys.argv[1:2] == ['--verificar-recuperacion']:
+            verificar_recuperacion(*sys.argv[2:])
         elif '--smoke-test' in sys.argv:
             from Tools.prueba_paquete_windows import ejecutar
             ejecutar(Path(sys.argv[sys.argv.index('--smoke-test') + 1]))
@@ -170,7 +185,7 @@ if __name__ == '__main__':
         registrar(*sys.exc_info())
         if '--configurar-respaldos' in sys.argv:
             print('No se creó el perfil. Revisa el catálogo, el perfil existente y los permisos.', file=sys.stderr)
-        elif '--smoke-test' not in sys.argv:
+        elif not {'--smoke-test', '--verificar-recuperacion'}.intersection(sys.argv):
             from tkinter import messagebox
             messagebox.showerror('Panel de Estacionamientos', 'No se pudo iniciar el panel. Consulta el archivo logs/errores.log en la carpeta de datos del panel.')
         raise SystemExit(1)
