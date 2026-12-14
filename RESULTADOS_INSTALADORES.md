@@ -2,6 +2,45 @@
 
 Rama oficial `version-funcional-jorge-raspberry`. Base funcional de Jorge `60c41e8d765d2f2c8c85adb894872b5aa21bfde0`.
 
+## Correcciones 2026.12.14.2 · Pruebas físicas de Jorge en Windows 11
+
+Versión **2026.12.14.2**, compilada en el commit `a00f2f09c1155ee7407a5fca6bbd2226f4cfd19c` de la rama oficial, sobre la base funcional de Windows 2026.12.14.1 (`f3e7ea3`). [Ejecución de GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49420144262): el job de Windows aprobó compilación, pruebas automatizadas y verificación del instalador; el job de Linux quedó omitido a propósito (`[windows-nativo]`), por lo que **los instaladores DEB de Ubuntu y Raspberry Pi OS no se modificaron ni se reemplazaron** y siguen vigentes los de 2026.12.10.1.
+
+### Descargar Windows 10/11 x64
+
+Artefacto `panel-windows-x64`, **75 425 689 bytes** (ZIP que contiene el instalador `PanelEstacionamientos-Windows-x64.exe`, `SHA256SUMS.txt` y `compilacion.json`). El artefacto vence el **13 de enero de 2027**. [Descargar el instalador y sus manifiestos](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49420144262/artifacts/16825406244)
+
+Digest SHA-256 del artefacto ZIP, tal como lo muestra GitHub en la página de la ejecución:
+
+```text
+9fbe28bd91d7f533d2f0a9399b1b672b2e063963410b71e5f842e6a9754fc45d  panel-windows-x64.zip
+```
+
+El tamaño exacto del EXE y su SHA-256 vienen en el `SHA256SUMS.txt` dentro del artefacto; su verificación al descargar queda pendiente en esta entrega porque la descarga de artefactos requiere sesión iniciada en GitHub y en esta sesión solo se pudo verificar la página pública de la ejecución (resultado «Success», 5m 54s) y los metadatos del artefacto por la API pública.
+
+Se instala sobre la versión actual conservando configuraciones, usuarios, catálogo y datos, igual que la entrega anterior.
+
+### Errores corregidos
+
+1. **Error al abrir los módulos de consulta** (General, Boletos/Ingresos, Diario, Pensiones, Ingresos Pensiones y Cambios del Sistema). Causa identificada en el registro físico `errores.log` de Jorge: `AttributeError` en `view_panel_general.py:701` y equivalentes. En la interfaz integrada el panel es un `ttk.Frame` (lo devuelve `crear_panel_embebido`), y los métodos de ventana `wm_minsize`/`wm_maxsize` se ejecutaban sobre ese Frame al final de `view_campos_consulta`. Corrección: esas llamadas solo se ejecutan en ventana independiente, con la misma condición `if not self.embebido:` que esos archivos ya usaban en su inicio. No se eliminó el registro de errores, no se ocultaron excepciones y no se alteró el diseño de las interfaces. Ingresos (ventana independiente) no presentaba el fallo y no se modificó su apertura.
+2. **Logotipo PASE desproporcionado en los reportes Excel/PDF.** Causa: el archivo del logotipo mide 2158×729 px y los controladores lo insertaban a escala 1 (una inserción a 0.3). Corrección: las 20 inserciones del logotipo en los 7 controladores de reportes usan escala uniforme 0.10, resultando **216×73 px** en el encabezado, con las proporciones originales y sin cubrir tablas, encabezados ni datos. No se modificaron el diseño, las tablas, los totales ni los datos de los reportes, ni el archivo del logotipo.
+3. **Punta Santa Rosa PV — NO resuelto; se dejó diagnóstico.** La descarga de su respaldo real termina con «Error; se conservan las bases anteriores» / «Error de actualización; revisar configuración, correo o temporal», y la causa detallada se perdía porque el flujo registraba solo el mensaje genérico. Desde esta versión, la causa queda registrada sin credenciales en `datos/logs/recuperacion.log` (tipo de excepción y motivo de validación; verificado con una prueba que reproduce el rechazo de un respaldo cuya base declarada no coincide: queda registrado «Base de origen incorrecta.»). No se cambiaron nombres de bases ni datos del catálogo. Para reproducir y resolver el caso real se necesita del respaldo de Punta Santa Rosa PV: la línea `USE ...`/`CREATE DATABASE ...` del SQL dentro del ZIP y el remitente exacto del correo que lo envía.
+
+### Pruebas realizadas
+
+- **Linux (Ubuntu, local): 170 pruebas automatizadas aprobadas** (161 anteriores + 9 nuevas), incluidas:
+  - Pruebas gráficas nuevas (`tests/test_apertura_modulos.py`, bajo Xvfb): cada uno de los 6 módulos abre en modo embebido, regresa al menú y vuelve a abrirse sin excepciones. Con el código anterior, la misma prueba reproduce la traza exacta del error físico (`view_panel_general.py:701`, AttributeError).
+  - Pruebas del logotipo (`tests/test_logo_y_causas.py`): las 20 inserciones a escala 0.10 y el tamaño resultante 216×73 px medido en un Excel real generado, con proporción 2158/729 conservada. Se generó además un reporte de muestra, se convirtió a PDF con LibreOffice y se comprobó visualmente que el logotipo queda en el encabezado sin cubrir la información.
+  - Prueba del registro de causas de recuperación, sin contraseñas en el registro.
+- **Windows (GitHub Actions, Windows Server 2022 x64):** compilación del EXE, pruebas automatizadas del paquete y verificación del instalador aprobadas en la ejecución citada. El instalador conserva los datos al desinstalar y reinstalar, como en la entrega anterior.
+- Las correcciones son de código compartido (vistas y controladores) y la suite completa pasa en Linux; los paquetes DEB publicados no se regeneraron en esta entrega.
+
+### Limitaciones pendientes
+
+- Prueba física de la versión 2026.12.14.2 en el equipo Windows 11 de Jorge: abrir los 6 módulos sin mensaje de error y generar un reporte real comprobando el tamaño del logotipo en Excel y PDF.
+- Punta Santa Rosa PV: pendiente de reproducir con la información del respaldo real indicada arriba; si vuelve a fallar con esta versión, `datos/logs/recuperacion.log` de ese equipo contendrá la causa exacta.
+- Persisten las limitaciones de la entrega anterior: instalador sin firma Authenticode, pruebas físicas en Raspberry Pi OS Trixie y en Lenovo con Ubuntu, y correo corporativo con credenciales reales en equipo físico.
+
 ## Estado de Windows nativo
 
 GitHub volvió a aceptar la publicación en la rama oficial. El diagnóstico de Windows verificó MariaDB 11.4.14 con una instancia desechable, nombres de tablas conservados, cuentas restringidas, restauración por renombrado y persistencia al reiniciar el motor. [Diagnóstico nativo en Windows](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49367473558)
