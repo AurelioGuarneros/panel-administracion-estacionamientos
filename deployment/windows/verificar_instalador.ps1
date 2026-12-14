@@ -34,7 +34,7 @@ $config = New-Item -ItemType Directory -Force (Join-Path $datos 'Config/config_f
 Get-ChildItem Config/config_files/*.example | ForEach-Object {
     Copy-Item $_.FullName (Join-Path $config.FullName ($_.Name -replace '\.example$', ''))
 }
-python deployment/windows/verificar_recuperacion_nativa.py "$app" preparar
+python deployment/windows/verificar_recuperacion_nativa.py "$app"
 if ($LASTEXITCODE -ne 0) { throw 'Falló la recuperación nativa' }
 $originales = @{}
 Get-ChildItem $datos -Recurse -File | ForEach-Object { $originales[$_.FullName] = (Get-FileHash $_.FullName).Hash }
