@@ -471,7 +471,10 @@ class ActualizadorRespaldos:
             raise RuntimeError('No existe preparación validada para ese respaldo.')
         comando = ('/usr/bin/sudo', '-n', '/usr/local/sbin/panel-activar-seguro', base, sha256)
         try:
-            if '_distribucion_wsl' in self.perfil:
+            if self.perfil.get('_mariadb_windows'):
+                from Models.activacion_windows import activar
+                activar(self.perfil, base, sha256)
+            elif '_distribucion_wsl' in self.perfil:
                 from Models.transporte_wsl import ejecutar_wsl
                 ejecutar_wsl(self.perfil['_distribucion_wsl'], *comando, timeout=600)
             else:

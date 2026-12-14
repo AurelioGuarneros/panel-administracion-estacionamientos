@@ -12,7 +12,8 @@ for nombre in ('logo_pase.jpg', 'icono_desconectar.png', 'icono_salir.png', 'ico
 binarios, ocultos = [], ['babel.numbers', 'PIL._tkinter_finder']
 windows = sys.platform == 'win32'
 if windows:
-    ocultos += ['win32com.client', 'pythoncom', 'pywintypes']
+    ocultos += ['win32com.client', 'pythoncom', 'pywintypes', 'win32crypt']
+
 for paquete in ('ttkthemes', 'tkcalendar', 'Crypto', 'babel', 'tzdata'):
     d, b, h = collect_all(paquete, include_py_files=False)
     datos += d

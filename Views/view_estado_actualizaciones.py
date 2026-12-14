@@ -132,11 +132,15 @@ class ViewEstadoActualizaciones:
         import os
         import tempfile
         import sys
-        from Models.configuracion_respaldos import ruta_perfil, ruta_vinculo_wsl
+        from Models.configuracion_respaldos import ruta_perfil
 
-        if sys.platform == 'win32' and ruta_vinculo_wsl().is_file():
-            # El trabajador valida el perfil en WSL sin bloquear la interfaz.
-            return True
+        if sys.platform == 'win32':
+            from Tools.configurar_recuperacion_windows import ruta
+            if ruta().is_file():
+                return True
+            messagebox.showerror('Correo', 'Usa Configurar recuperación de respaldos en el menú Inicio.',
+                                 parent=self.window)
+            return False
         activo = ruta_perfil()
         carpeta = activo.parent
         anterior = carpeta / "recuperacion.json.respaldo"

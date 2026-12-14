@@ -25,10 +25,11 @@ def validar_nombre(nombre):
     return nombre
 
 
-def validar_base_temporal(conexion, base):
+def validar_base_temporal(conexion, base, *, consulta=False):
     validar_nombre(base)
 
-    if not base.startswith("panel_stage_db_"):
+    prefijo = "db_" if consulta else "panel_stage_db_"
+    if not base.startswith(prefijo):
         raise ValueError(
             "Solo se permite validar bases temporales del Panel"
         )
@@ -93,9 +94,9 @@ def validar_base_temporal(conexion, base):
     }
 
 
-def verificar_integridad(conexion, base):
+def verificar_integridad(conexion, base, *, consulta=False):
     """Comprueba datos y relaciones sin modificar las tablas."""
-    validar_base_temporal(conexion, base)
+    validar_base_temporal(conexion, base, consulta=consulta)
 
     relaciones = (
         ("PagosPens", "Pensionados"),
@@ -138,7 +139,7 @@ def verificar_integridad(conexion, base):
                            f'(SELECT 1 FROM `{base}`.`{principal}` p WHERE {iguales})')
             huerfanos = cursor.fetchone()[0]
             if huerfanos:
-                excepcion = (base == 'panel_stage_db_ciudad_mendoza'
+                excepcion = (base in ('panel_stage_db_ciudad_mendoza', 'db_ciudad_mendoza')
                              and tabla == 'MovsUsuarios' and principal == 'Usuarios'
                              and columnas == [('Idusuario', 'Id_usuario')])
                 if excepcion:

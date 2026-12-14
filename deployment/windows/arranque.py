@@ -94,34 +94,47 @@ def iniciar():
     return 0
 
 
-def configurar_wsl():
+def configurar_windows():
     import tkinter as tk
-    from tkinter import messagebox, simpledialog
-    from Tools.configurar_wsl import vincular
+    from tkinter import filedialog, messagebox, simpledialog
+    from Tools.configurar_recuperacion_windows import configurar, ruta
 
+    if not bloquear_instancia():
+        messagebox.showinfo('Recuperación de respaldos', 'Cierra el Panel antes de configurar la recuperación.')
+        return 0
     raiz = tk.Tk()
     raiz.withdraw()
+    titulo = 'Recuperación de respaldos'
     try:
-        distribucion = simpledialog.askstring(
-            'Recuperación de respaldos',
-            'Nombre de la distribución WSL2 preparada para el Panel:',
-            initialvalue='PanelEstacionamientos', parent=raiz)
-        if distribucion is None:
+        if ruta().exists() and not messagebox.askokcancel(
+                titulo, '¿Deseas actualizar el perfil de correo existente?', parent=raiz):
             return 0
-        if not messagebox.askokcancel(
-                'Recuperación de respaldos',
-                'Las estaciones autorizadas del perfil usarán las bases de consulta de esa distribución. '
-                'Se conservarán los archivos de configuración existentes.',
-                parent=raiz):
+        importar = messagebox.askyesnocancel(
+            titulo, '¿Importar un perfil privado existente? Pulsa No para ingresar los datos del correo.',
+            parent=raiz)
+        if importar is None:
             return 0
-        vincular(distribucion.strip())
-        messagebox.showinfo('Recuperación de respaldos',
-                            'El perfil, las conexiones y los permisos de WSL están disponibles.', parent=raiz)
+        if importar:
+            origen = filedialog.askopenfilename(parent=raiz, title='Seleccionar perfil privado',
+                                                filetypes=[('Perfil JSON', '*.json')])
+            if not origen:
+                return 0
+            configurar(origen=origen)
+        else:
+            imap = {'puerto': 993, 'carpeta': 'INBOX'}
+            for campo, etiqueta in (('host', 'Servidor IMAP TLS'), ('usuario', 'Usuario de correo'),
+                                    ('password', 'Contraseña'), ('puerto', 'Puerto TLS'), ('carpeta', 'Carpeta IMAP')):
+                valor = simpledialog.askstring(titulo, etiqueta, parent=raiz,
+                    initialvalue=str(imap.get(campo, '')), show='*' if campo == 'password' else '')
+                if valor is None:
+                    return 0
+                imap[campo] = int(valor) if campo == 'puerto' else valor
+            configurar(imap=imap)
+        messagebox.showinfo(titulo, 'Perfil guardado para este usuario de Windows.', parent=raiz)
     except Exception:
         registrar(*sys.exc_info())
-        messagebox.showerror('Recuperación de respaldos',
-                             'No se pudo vincular WSL. Verifica la distribución, MariaDB, el perfil y sudoers. '
-                             'El vínculo anterior se conserva.', parent=raiz)
+        messagebox.showerror(titulo, 'No se completó la configuración. Revisa el catálogo, el perfil y los registros.',
+                             parent=raiz)
         return 1
     finally:
         raiz.destroy()
@@ -132,8 +145,8 @@ if __name__ == '__main__':
     try:
         if sys.platform != 'win32':
             os.umask(0o077)
-        if sys.platform == 'win32' and sys.argv[1:] == ['--configurar-recuperacion-wsl']:
-            raise SystemExit(configurar_wsl())
+        if sys.platform == 'win32' and sys.argv[1:] in (['--configurar-recuperacion'], ['--configurar-recuperacion-wsl']):
+            raise SystemExit(configurar_windows())
         if sys.platform == 'linux' and sys.argv[1:2] == ['--configurar-respaldos']:
             import argparse
             from Tools.configurar_respaldos import configurar

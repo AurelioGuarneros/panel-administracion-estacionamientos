@@ -12,11 +12,7 @@ from Models.configuracion_respaldos import ruta_perfil, leer_perfil
 from Tools.catalogo_inicial import validar_catalogo
 
 
-def configurar(raiz=None, destino=None, entrada=input, clave=getpass.getpass, catalogo=None):
-    raiz = Path(raiz) if raiz else Path(__file__).resolve().parents[1]
-    destino = Path(destino) if destino else ruta_perfil()
-    if destino.exists(): raise FileExistsError('El perfil ya existe; se conserva sin cambios.')
-    catalogo = Path(catalogo) if catalogo else raiz / 'Config/config_files/database_connection_configuration.json'
+def estaciones_catalogo(catalogo):
     datos = json.loads(catalogo.read_text(encoding='utf-8'))
     estaciones = [r for r in datos['settings'] if r['name_config'] != 'Admin']
     # Aplicar las mismas reglas de identidad pública sin copiar conexiones privadas.
@@ -28,7 +24,15 @@ def configurar(raiz=None, destino=None, entrada=input, clave=getpass.getpass, ca
         publico['estacionamientos_eliminados'].append({k:r.get(k,r['database'] if k=='id' else '')
                                                        for k in ('id','name_config','database')})
     validar_catalogo(publico)
-    estaciones = [r for r in publico['settings'] if r['activo']]
+    return [r for r in publico['settings'] if r['activo']]
+
+
+def configurar(raiz=None, destino=None, entrada=input, clave=getpass.getpass, catalogo=None):
+    raiz = Path(raiz) if raiz else Path(__file__).resolve().parents[1]
+    destino = Path(destino) if destino else ruta_perfil()
+    if destino.exists(): raise FileExistsError('El perfil ya existe; se conserva sin cambios.')
+    catalogo = Path(catalogo) if catalogo else raiz / 'Config/config_files/database_connection_configuration.json'
+    estaciones = estaciones_catalogo(catalogo)
     host = entrada('Servidor IMAP TLS: ').strip()
     puerto = int(entrada('Puerto IMAP [993]: ').strip() or '993')
     usuario = entrada('Usuario del correo receptor: ').strip()

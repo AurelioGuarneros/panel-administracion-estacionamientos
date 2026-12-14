@@ -15,7 +15,7 @@ function Ejecutar($Archivo, $Argumentos) {
 }
 Ejecutar $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="instalacion-prueba.log"'
 if (!(Test-Path "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Panel de Estacionamientos/Panel de Estacionamientos.lnk")) { throw 'Falta acceso directo' }
-if (!(Test-Path "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Panel de Estacionamientos/Configurar recuperación de respaldos (WSL2).lnk")) { throw 'Falta acceso de recuperación' }
+if (!(Test-Path "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Panel de Estacionamientos/Configurar recuperación de respaldos.lnk")) { throw 'Falta acceso de recuperación' }
 # Comprobar independencia del PATH de Python/Git; el runner sí tiene herramientas instaladas.
 $pathOriginal = $env:PATH
 try {
@@ -34,6 +34,8 @@ $config = New-Item -ItemType Directory -Force (Join-Path $datos 'Config/config_f
 Get-ChildItem Config/config_files/*.example | ForEach-Object {
     Copy-Item $_.FullName (Join-Path $config.FullName ($_.Name -replace '\.example$', ''))
 }
+python deployment/windows/verificar_recuperacion_nativa.py "$app" preparar
+if ($LASTEXITCODE -ne 0) { throw 'Falló la recuperación nativa' }
 $originales = @{}
 Get-ChildItem $datos -Recurse -File | ForEach-Object { $originales[$_.FullName] = (Get-FileHash $_.FullName).Hash }
 function ComprobarDatos {
@@ -47,3 +49,7 @@ Ejecutar "$app/unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 ComprobarDatos
 Ejecutar $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 ComprobarDatos
+
+python deployment/windows/verificar_recuperacion_nativa.py "$app" persistencia
+if ($LASTEXITCODE -ne 0) { throw 'Falló la persistencia tras reiniciar el motor y reinstalar' }
+'OK: perfil DPAPI, dos respaldos desde correo ficticio, importación, consulta, deduplicación y persistencia tras reinstalar.' | Set-Content dist/instaladores/recuperacion-nativa.txt

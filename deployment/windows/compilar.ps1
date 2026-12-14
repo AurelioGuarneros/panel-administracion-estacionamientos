@@ -12,6 +12,19 @@ ExigirExito
 python -m PyInstaller --noconfirm --clean deployment/windows/panel.spec
 ExigirExito
 if (Get-ChildItem dist/PanelEstacionamientos -Recurse -File | Where-Object { $_.Extension -in '.py','.pyw','.sql','.sqlite3' -or $_.Name -in 'recuperacion.json','user_settings.json','system_settings.json','database_connection_configuration.json','path_files_settings.json' }) { throw 'El paquete contiene archivos no distribuibles' }
+$zip = Join-Path $env:RUNNER_TEMP 'mariadb-11.4.14-winx64.zip'
+Invoke-WebRequest 'https://archive.mariadb.org/mariadb-11.4.14/winx64-packages/mariadb-11.4.14-winx64.zip' -OutFile $zip
+if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '9D9B410EB7B65F6616F29D933D76EE90CF7AF4BA179A2D437E0F09F5BF6650DF') { throw 'SHA256 de MariaDB incorrecto' }
+Expand-Archive $zip (Join-Path $env:RUNNER_TEMP 'motor-mariadb')
+$vendor = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'motor-mariadb') -Directory | Select-Object -First 1
+$motor = New-Item -ItemType Directory dist/PanelEstacionamientos/_internal/MariaDB
+foreach ($carpeta in 'bin','lib','share') { Copy-Item (Join-Path $vendor.FullName $carpeta) $motor.FullName -Recurse }
+Get-ChildItem $vendor.FullName -File | Where-Object { $_.Name -match 'COPYING|LICENSE|README|NOTICE' } | Copy-Item -Destination $motor.FullName
+@'
+MariaDB Community Server 11.4.14, distribución Windows x64.
+Código fuente correspondiente publicado por MariaDB:
+https://archive.mariadb.org/mariadb-11.4.14/source/mariadb-11.4.14.tar.gz
+'@ | Set-Content (Join-Path $motor.FullName 'MariaDB-fuentes.txt')
 $compilador = "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"
 if (!(Test-Path $compilador)) { throw 'Falta Inno Setup 6.' }
 & $compilador deployment/windows/usuario.iss
