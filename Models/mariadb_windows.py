@@ -81,6 +81,7 @@ def _crear(raiz):
             "UPDATE mysql.global_priv SET Priv=JSON_SET(Priv,'$.plugin','mysql_native_password',"
             f"'$.authentication_string',PASSWORD('{estado['root']}')) WHERE User='root' AND Host='localhost';\n"
             "DELETE FROM mysql.global_priv WHERE User='' OR (User='root' AND Host<>'localhost');\n"
+            "FLUSH PRIVILEGES;\n"
             f"CREATE USER 'panel_importador'@'127.0.0.1' IDENTIFIED BY '{estado['importador']}';\n"
             f"CREATE USER 'panel_lector'@'127.0.0.1' IDENTIFIED BY '{estado['lector']}';\n"
         )
