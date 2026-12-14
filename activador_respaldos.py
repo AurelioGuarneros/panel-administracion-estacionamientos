@@ -25,7 +25,7 @@ def validar_nombre(nombre):
     return nombre
 
 
-def validar_base_temporal(conexion, base, *, consulta=False):
+def validar_base_temporal(conexion, base, *, consulta=False, ignorar_mayusculas=False):
     validar_nombre(base)
 
     prefijo = "db_" if consulta else "panel_stage_db_"
@@ -34,6 +34,7 @@ def validar_base_temporal(conexion, base, *, consulta=False):
             "Solo se permite validar bases temporales del Panel"
         )
 
+    normalizar = str.casefold if ignorar_mayusculas else str
     with conexion.cursor() as cursor:
         cursor.execute("""
             SELECT TABLE_NAME
@@ -44,7 +45,8 @@ def validar_base_temporal(conexion, base, *, consulta=False):
 
         tablas = {fila[0] for fila in cursor.fetchall()}
 
-        faltantes = TABLAS_OBLIGATORIAS - tablas
+        faltantes = {tabla for tabla in TABLAS_OBLIGATORIAS
+                     if normalizar(tabla) not in {normalizar(t) for t in tablas}}
 
         if faltantes:
             raise RuntimeError(
@@ -58,9 +60,10 @@ def validar_base_temporal(conexion, base, *, consulta=False):
               AND REFERENCED_TABLE_NAME IS NOT NULL
         """, (base,))
 
-        relaciones = set(cursor.fetchall())
+        relaciones = {(normalizar(a), normalizar(b)) for a, b in cursor.fetchall()}
 
-        faltantes = RELACIONES_OBLIGATORIAS - relaciones
+        faltantes = {(a, b) for a, b in RELACIONES_OBLIGATORIAS
+                     if (normalizar(a), normalizar(b)) not in relaciones}
 
         if faltantes:
             raise RuntimeError(
@@ -94,9 +97,10 @@ def validar_base_temporal(conexion, base, *, consulta=False):
     }
 
 
-def verificar_integridad(conexion, base, *, consulta=False):
+def verificar_integridad(conexion, base, *, consulta=False, ignorar_mayusculas=False):
     """Comprueba datos y relaciones sin modificar las tablas."""
-    validar_base_temporal(conexion, base, consulta=consulta)
+    validar_base_temporal(conexion, base, consulta=consulta, ignorar_mayusculas=ignorar_mayusculas)
+    normalizar = str.casefold if ignorar_mayusculas else str
 
     relaciones = (
         ("PagosPens", "Pensionados"),
@@ -140,8 +144,10 @@ def verificar_integridad(conexion, base, *, consulta=False):
             huerfanos = cursor.fetchone()[0]
             if huerfanos:
                 excepcion = (base in ('panel_stage_db_ciudad_mendoza', 'db_ciudad_mendoza')
-                             and tabla == 'MovsUsuarios' and principal == 'Usuarios'
-                             and columnas == [('Idusuario', 'Id_usuario')])
+                             and normalizar(tabla) == normalizar('MovsUsuarios')
+                             and normalizar(principal) == normalizar('Usuarios')
+                             and [(normalizar(a), normalizar(b)) for a, b in columnas]
+                                 == [(normalizar('Idusuario'), normalizar('Id_usuario'))])
                 if excepcion:
                     cursor.execute(f"""SELECT h.Idusuario, COUNT(*) FROM `{base}`.`MovsUsuarios` h
                         WHERE h.Idusuario IS NOT NULL AND NOT EXISTS
@@ -153,7 +159,7 @@ def verificar_integridad(conexion, base, *, consulta=False):
 
         for tabla, principal in relaciones:
             if not any(
-                fila[0] == tabla and fila[2] == principal
+                normalizar(fila[0]) == normalizar(tabla) and normalizar(fila[2]) == normalizar(principal)
                 for fila in claves
             ):
                 raise RuntimeError(

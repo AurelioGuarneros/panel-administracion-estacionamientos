@@ -517,7 +517,10 @@ class ActualizadorRespaldos:
                 cursor.execute('SET SESSION foreign_key_checks=0')
                 for sql in sql_validado(archivo,base): cursor.execute(sql)
                 cursor.execute('SET SESSION foreign_key_checks=1')
-            verificar_integridad(conexion,temporal)
+            if perfil.get('_mariadb_windows'):
+                verificar_integridad(conexion, temporal, ignorar_mayusculas=True)
+            else:
+                verificar_integridad(conexion,temporal)
             if huella_archivo(archivo) != calculada: raise ValueError('El ZIP cambió durante la restauración.')
         finally:
             conexion.close()

@@ -37,6 +37,18 @@ jobs:
           python -m pip install PyMySQL==1.2.3
           $distribucion = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'mariadb') -Directory | Select-Object -First 1
           python deployment/windows/prueba_mariadb_nativo.py $distribucion.FullName prueba-mariadb-nativo.json
+      - name: Validar el flujo nativo antes de empaquetar
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install -r deployment/windows/requirements-build.txt
+          $distribucion = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'mariadb') -Directory | Select-Object -First 1
+          $app = Join-Path $env:RUNNER_TEMP 'panel-diagnostico'
+          $interno = New-Item -ItemType Directory (Join-Path $app '_internal') -Force
+          Move-Item $distribucion.FullName (Join-Path $interno.FullName 'MariaDB')
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'panel-perfil-diagnostico'
+          New-Item -ItemType Directory (Join-Path $env:LOCALAPPDATA 'PanelEstacionamientos/datos') -Force | Out-Null
+          python deployment/windows/verificar_recuperacion_nativa.py $app
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: diagnostico-mariadb-nativo

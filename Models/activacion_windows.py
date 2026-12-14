@@ -33,7 +33,7 @@ def inspeccionar(conexion, cursor, base, consulta=False):
     if (any(esquema.casefold() != base.casefold() for _, _, esquema in relaciones)
             or {(tabla.casefold(), ref.casefold()) for tabla, ref, _ in relaciones} != esperadas):
         raise RuntimeError('El esquema contiene relaciones ajenas al respaldo esperado.')
-    conteo = verificar_integridad(conexion, base, consulta=consulta)
+    conteo = verificar_integridad(conexion, base, consulta=consulta, ignorar_mayusculas=True)
     if 'Cambios' in nombres:
         cursor.execute(f'SELECT COUNT(*) FROM `{base}`.`Cambios`')
         conteo['Cambios'] = cursor.fetchone()[0]
