@@ -2,7 +2,30 @@
 
 Rama oficial `version-funcional-jorge-raspberry`. Base funcional de Jorge `60c41e8d765d2f2c8c85adb894872b5aa21bfde0`.
 
-## Instaladores
+## Estado de Windows nativo
+
+GitHub volvió a aceptar la publicación en la rama oficial. El diagnóstico de Windows verificó MariaDB 11.4.14 con una instancia desechable, nombres de tablas conservados, cuentas restringidas, restauración por renombrado y persistencia al reiniciar el motor. [Diagnóstico nativo en Windows](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49367473558)
+
+La nueva aplicación arranca MariaDB desde su propio directorio de programas. Los datos y perfiles quedan bajo la cuenta de Windows que usa el Panel. El motor escucha solamente en `127.0.0.1`, en un puerto asignado localmente. El instalador distribuye el motor y su biblioteca de ejecución de Microsoft en su carpeta privada y conserva los datos al desinstalar. El asistente cifra el perfil IMAP y las claves locales con DPAPI del usuario. La importación usa una cuenta limitada al esquema temporal. La activación comprueba la integridad, conserva un respaldo SQL de la base anterior, intercambia tablas mediante un único `RENAME TABLE` y verifica el resultado. [Distribución ZIP de MariaDB](https://mariadb.com/docs/server/server-management/install-and-upgrade-mariadb/installing-mariadb/binary-packages/installing-mariadb-windows-zip-packages)
+
+### Descargar Windows 10/11 x64
+
+**Versión 2026.12.14.1.** Instalador `PanelEstacionamientos-Windows-x64.exe`, **75 939 179 bytes**. Commit de compilación `f3e7ea3d89758518ed01cc131905f618989b680f`. El artefacto vence el **13 de enero de 2027**. [Descargar el instalador y sus manifiestos](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49371757021/artifacts/16801525261)
+
+```text
+6fa3c74848809c59c6b7391d0b60d7bcf92aaa8fe3d7064752e159bb559a3de1  PanelEstacionamientos-Windows-x64.exe
+```
+
+La prueba física de la entrega anterior 2026.12.10.1 había confirmado instalación, acceso, interfaz y catálogo, pero había fallado al conectar con MariaDB (2003 / WinError 10061), al usar el perfil de recuperación y al instalar WSL. La nueva entrega realiza la recuperación mediante MariaDB nativo.
+
+### Pruebas de la versión nativa
+
+- Windows Server 2022 x64 aprobó 125 pruebas unitarias, con siete saltos declarados. El EXE instalado pasó la prueba gráfica sin intervención con un PATH limitado a Windows. Se mantuvieron el login, el catálogo, la administración integrada y los accesos en Inicio.
+- La prueba con el motor del EXE instalado migró un perfil ficticio y comprobó que el JSON original quedara idéntico y que la contraseña no apareciera en el archivo DPAPI. Procesó dos respaldos mediante IMAP ficticio, importó y activó ambos en MariaDB nativo, conservó un respaldo SQL anterior y evitó volver a importar los ZIP repetidos. Después de desinstalar y reinstalar, **el propio EXE volvió a iniciar MariaDB y consultó las dos filas restauradas**. [Compilación y prueba del EXE](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49371757021)
+- Pasaron 161 pruebas locales en Ubuntu con las dependencias fijadas. Los archivos de empaquetado de Ubuntu y Trixie quedaron idénticos a los de la entrega publicada. Volví a verificar los SHA-256 de ambos DEB. Sus pruebas nativas previas de instalación, interfaz y recuperación siguen registradas abajo.
+- Las pruebas de Windows usaron un runner desechable. Quedan pendientes el reinicio completo en el equipo físico, la coexistencia con una instalación MariaDB ajena en esa computadora y el correo corporativo con credenciales reales. Los resultados de CI comprueban el reinicio del motor y la reinstalación del EXE.
+
+## Instaladores anteriores · 2026.12.10.1
 
 Versión `2026.12.10.1`, compilada en el commit `9377be3fd49eb67af691a174171ff96aefdaecae` de la rama oficial a partir de la entrega anterior `2b0b696`. [Ejecución de GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/48487669073)
 
@@ -12,7 +35,7 @@ Versión `2026.12.10.1`, compilada en el commit `9377be3fd49eb67af691a174171ff96
 | Ubuntu 24.04 AMD64 | `panel-estacionamientos_2026.12.10.1+ubuntu24.04_amd64.deb` | 33 443 182 bytes | [Descargar ZIP](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/48487669073/artifacts/16373415953) |
 | Raspberry Pi OS Trixie ARM64 | `panel-estacionamientos_2026.12.10.1+trixie_arm64.deb` | 30 621 324 bytes | [Descargar ZIP](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/48487669073/artifacts/16373069900) |
 
-Descargué los tres artefactos y verifiqué sus sumas SHA-256. Hay copias locales en `dist/instaladores-recuperacion-verificados/9377be3/`. Los artefactos de Actions vencen el 9 de enero de 2027. Para Windows con recuperación, descarga también el **DEB Ubuntu AMD64**.
+Descargué los tres artefactos y verifiqué sus sumas SHA-256. Hay copias locales en `dist/instaladores-recuperacion-verificados/9377be3/`. Los artefactos de Actions vencen el 9 de enero de 2027. El EXE de esa entrega usaba WSL2. Los dos DEB de esa tabla siguen vigentes.
 
 ```text
 7638a9d3c44c17f3c4654c17f6fe78c1ae5954a3c85ae23fc4c146398612aafa  PanelEstacionamientos-Windows-x64.exe
@@ -20,7 +43,7 @@ Descargué los tres artefactos y verifiqué sus sumas SHA-256. Hay copias locale
 73cb4fc76b21bd86d6fda6bfee75745c2a7338e1a94a27056a8d071aa28342ee  panel-estacionamientos_2026.12.10.1+trixie_arm64.deb
 ```
 
-## Pruebas realizadas
+## Pruebas anteriores · 2026.12.10.1
 
 - Ubuntu AMD64 y Debian Trixie ARM64 pasaron 161 pruebas unitarias por plataforma, más las pruebas gráficas de los DEB en Xvfb con un límite de 180 segundos. Windows Server 2022 x64 ejecutó 132 pruebas, con 125 aprobadas y siete saltos declarados. El EXE instalado pasó la prueba del panel con un PATH limitado a Windows, la comprobación de ambos accesos de Inicio y la conservación de configuraciones y un archivo testigo al reinstalar, desinstalar y volver a instalar.
 - Cada DEB pasó el aprovisionamiento repetido del auxiliar instalado frente a MariaDB real en un contenedor desechable. Se verificaron el perfil sin cambios, sudoers sin contraseña para la estación autorizada, la descarga de un ZIP con correo ficticio, la importación, el resguardo de la base anterior, la activación y las consultas con la cuenta lectora. Repetir el mismo respaldo conservó la importación registrada. La segunda importación recorrió el transporte por tuberías y `socat` que usa Windows, sustituyendo únicamente el lanzador `wsl.exe` para ejecutarlo en Linux.
@@ -56,10 +79,10 @@ Para una migración, cierra el panel anterior, conserva un resguardo de su confi
 2. En la carpeta del artefacto ejecuta `sha256sum -c SHA256SUMS-arm64.txt` y `sudo apt install ./panel-estacionamientos_*_arm64.deb`.
 3. Abre **Panel de Estacionamientos** desde el menú de aplicaciones. Importa la configuración privada autorizada o completa el primer inicio con una clave nueva si estás creando deliberadamente una instalación de prueba vacía. Después habilita la recuperación privada de Linux.
 
-### Recuperación privada en Ubuntu, Raspberry Pi y el Ubuntu de WSL2
+### Recuperación privada en Ubuntu y Raspberry Pi
 
 1. El DEB instala el cliente, el auxiliar de recuperación, PyMySQL del sistema, `sudo` y `socat`. Para una instalación de prueba que aún no tenga servidor, instala `mariadb-server` y habilita el servicio local. En un equipo con MariaDB, usa una instancia autorizada para el Panel y conserva la configuración existente. El comprobador exige MariaDB 10.6.1 o posterior y `lower_case_table_names=0`, y el auxiliar valida InnoDB.
-2. Si ya existe `~/.config/panel-estacionamientos/recuperacion.json`, consérvalo con permisos `0600` y verifica que corresponda a la instancia y al usuario que la opera. En una instalación Linux de escritorio nueva, ejecuta `panel-estacionamientos --configurar-respaldos` como usuario del Panel después de importar o crear los JSON desde el primer inicio. En WSL2, usa el comando con `--catalogo` indicado abajo. El configurador solicita los datos IMAP TLS y genera las cuentas dedicadas únicamente al crear un perfil nuevo.
+2. Si ya existe `~/.config/panel-estacionamientos/recuperacion.json`, consérvalo con permisos `0600` y verifica que corresponda a la instancia y al usuario que la opera. En una instalación Linux de escritorio nueva, ejecuta `panel-estacionamientos --configurar-respaldos` como usuario del Panel después de importar o crear los JSON desde el primer inicio. El configurador solicita los datos IMAP TLS y genera las cuentas dedicadas únicamente al crear un perfil nuevo.
 3. Desde la sesión del usuario que operará la recuperación, ejecuta la comprobación y luego aprovisiona el auxiliar. Las reglas quedan limitadas al usuario, la base autorizada y una huella de 64 caracteres. Si ya hay un auxiliar o reglas distintas, el preparador conserva los archivos y detiene el aprovisionamiento.
 
    ```bash
@@ -74,48 +97,22 @@ Para una migración, cierra el panel anterior, conserva un resguardo de su confi
 
 ### Computadora Windows de Edgar
 
-1. En la sesión de Windows de Edgar, verifica la suma del EXE con `Get-FileHash .\PanelEstacionamientos-Windows-x64.exe -Algorithm SHA256`. Instálalo, abre el Panel e importa los cuatro JSON privados compatibles. El EXE también crea en Inicio **Configurar recuperación de respaldos (WSL2)**.
-2. La recuperación requiere WSL2 con virtualización habilitada y Ubuntu 24.04 x64. Para el método de instalación documentado, usa Windows 10 2004, compilación 19041 o posterior, o Windows 11. Si todavía falta WSL, sigue la instalación oficial de Microsoft desde PowerShell como administrador y reinicia si Windows lo solicita. En la sesión habitual, con WSL actualizado, instala una distribución dedicada y verifica que figure con versión 2. Si la distribución dedicada ya existe, conserva su contenido y usa su nombre. [Instalar WSL](https://learn.microsoft.com/es-es/windows/wsl/install/) [Instalar con nombre personalizado](https://learn.microsoft.com/en-us/windows/wsl/build-custom-distro)
-
-   ```powershell
-   wsl --install -d Ubuntu-24.04 --name PanelEstacionamientos
-   wsl --list --verbose
-   wsl -d PanelEstacionamientos
-   ```
-
-   Si `wsl --list --verbose` indica versión 1 para esa distribución, conviértela con `wsl --set-version PanelEstacionamientos 2` antes de instalar MariaDB.
-
-3. En el primer inicio de esa distribución elige un usuario Linux normal. En esa terminal instala el **DEB Ubuntu AMD64 de la misma entrega** y MariaDB. El archivo puede copiarse desde Descargas al directorio personal de WSL o usarse desde `/mnt/c/Users/…/Downloads`. Usa un servidor de prueba local a esa distribución. En la distribución dedicada, configura MariaDB para usar solo su socket Unix y quedar iniciado cuando arranque WSL. Si systemd no está activo en la distribución dedicada, habilítalo allí y reiníciala antes de continuar. [Systemd en WSL](https://learn.microsoft.com/en-us/windows/wsl/systemd)
-
-   ```bash
-   cd /ruta/donde/extrajiste/el/deb
-   sha256sum -c SHA256SUMS-amd64.txt
-   sudo apt update
-   sudo apt install ./panel-estacionamientos_*_amd64.deb mariadb-server
-   printf '[mariadbd]\nskip-networking\n' | sudo tee /etc/mysql/mariadb.conf.d/90-panel-socket.cnf >/dev/null
-   sudo systemctl enable mariadb
-   sudo systemctl restart mariadb
-   ```
-
-4. En WSL conserva el perfil autorizado si ya existe. Para crear uno nuevo, pasa el catálogo que preparó el Panel de Windows. Sustituye `Edgar` por el nombre real de la carpeta bajo `C:\Users` y conserva las comillas si contiene espacios. Ejecuta después los comandos de aprovisionamiento de la sección anterior dentro de esa misma distribución.
-
-   ```bash
-   catalogo='/mnt/c/Users/Edgar/AppData/Local/PanelEstacionamientos/datos/Config/config_files/database_connection_configuration.json'
-   panel-estacionamientos --configurar-respaldos --catalogo "$catalogo"
-   ```
-
-5. En Inicio abre **Configurar recuperación de respaldos (WSL2)** e introduce el nombre de la distribución dedicada. El enlace se guarda cuando el perfil, ambos usuarios de MariaDB y los permisos por estación pasan la validación. Abre o vuelve a abrir el Panel para probar **Estado de actualización** y **Cargar información**. Las estaciones del perfil consultan las bases recuperadas dentro de WSL. Los JSON y los respaldos descargados en Windows siguen bajo la cuenta habitual. Para exportar reportes a PDF en Windows sigue siendo necesario Microsoft Excel.
+1. Descarga el ZIP del EXE nativo, extrae los archivos y compara `Get-FileHash .\PanelEstacionamientos-Windows-x64.exe -Algorithm SHA256` con el manifiesto. Ejecuta el instalador desde la cuenta habitual de Edgar.
+2. Abre el Panel y comprueba el acceso y el catálogo. En una instalación nueva puedes recuperar los cuatro JSON mediante la opción de primer inicio. En una reinstalación se conservan los datos de esa cuenta.
+3. Cierra el Panel y, en Inicio, selecciona **Configurar recuperación de respaldos**. Elige el perfil de recuperación privado de una instalación anterior o ingresa el servidor IMAP TLS, el usuario, la contraseña, el puerto y la carpeta. Si importas un perfil, se conservan sus asociaciones vigentes que coincidan con el catálogo activo. El archivo de origen se conserva.
+4. Abre de nuevo el Panel. En **Estado de actualización**, usa **Consultar y descargar ZIP** y luego **Importar seleccionado** con una estación de prueba. Tras la activación, usa **Cargar información** para consultar la base recuperada. Si vienes de WSL2, recupera las bases en la nueva instancia desde respaldos autorizados. Los datos de una distribución previa quedan en ella.
+5. Repite la consulta después de un reinicio de Windows y de una reinstalación del EXE. La instancia privada arranca al usar la recuperación o abrir una base local. Los PDF continúan necesitando Microsoft Excel.
 
 ## Pruebas físicas pendientes
 
 - Raspberry Pi con microSD adicional y Trixie de 64 bits. Verificar inicio, catálogo y usuarios migrados, descarga e importación con el perfil real y los permisos del auxiliar, consultas y reportes.
 - Lenovo con Ubuntu. Verificar las mismas funciones de Linux, exportación a PDF con LibreOffice y conservación de datos tras reinstalación.
-- Windows de Edgar. Verificar instalación y vínculo desde su sesión habitual, WSL2 tras reiniciar, descarga e importación con correo autorizado, consultas contra MariaDB en WSL, reportes con Excel y conservación de datos al reinstalar.
+- Windows de Edgar. Verificar instalación y perfil desde su sesión habitual, descarga e importación con correo autorizado, consulta, reportes con Excel y conservación de datos tras reiniciar Windows y reinstalar.
 
 ## Limitaciones
 
-La recuperación en Windows depende de WSL2 y del DEB Ubuntu AMD64 instalado dentro de la distribución elegida. El EXE conserva el panel nativo y usa WSL para llegar al socket Unix y al auxiliar restringido. El instalador de Windows no habilita componentes de Windows ni modifica distribuciones existentes. Linux utiliza los auxiliares entregados en sus DEB. El aprovisionamiento debe ejecutarse en cada instalación con los datos autorizados.
+La recuperación de la nueva versión de Windows usa la instancia MariaDB privada que entrega el EXE. El archivo de instalación se distribuye sin firma Authenticode. Si la aplicación pierde acceso al perfil cifrado por cambiar de usuario o de equipo, usa nuevamente el asistente con los datos privados autorizados. El alcance de las pruebas realizadas figura arriba. El asistente permite actualizar las credenciales IMAP de un perfil nativo conservando su conjunto de estaciones autorizadas. La modificación de ese conjunto en una instancia ya configurada queda fuera de esta entrega de Windows.
 
 Las pruebas automatizadas usan un buzón ficticio. El correo IMAP corporativo, las credenciales privadas, las bases reales y los tres equipos físicos quedan pendientes. La compilación ARM64 usa Debian Trixie en CPU ARM64. La prueba en Raspberry Pi OS sobre la microSD sigue pendiente.
 
-El directorio Git del espacio local es de solo lectura. Los commits y la publicación se hicieron desde una copia temporal de la misma rama oficial. El espacio local contiene las ediciones y conserva la referencia original en sus metadatos Git.
+Se publicaron los cambios de esta entrega exclusivamente en la rama oficial. Los artefactos Linux se conservaron byte por byte.
