@@ -119,7 +119,7 @@ def _asignar_trabajo(proceso):
     import win32api
     import win32job
 
-    trabajo = win32job.CreateJobObject(None, None)
+    trabajo = win32job.CreateJobObject(None, 'Local\\PanelMariaDB-' + secrets.token_hex(16))
     try:
         clase = win32job.JobObjectExtendedLimitInformation
         limites = win32job.QueryInformationJobObject(trabajo, clase)

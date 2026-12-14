@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/diagnostico-mariadb-windows.yml'
       - 'deployment/windows/prueba_mariadb_nativo.py'
+      - 'Models/mariadb_windows.py'
+      - 'Models/activacion_windows.py'
 permissions:
   contents: read
 jobs:
