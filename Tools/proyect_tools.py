@@ -154,13 +154,8 @@ class Tools:
             excel.Quit()
 
         elif platform.system() == "Linux":
-            # Importa el módulo subprocess para trabajar con Excel en Linux
-            import subprocess
-            # Define el comando para convertir el archivo de Excel a PDF utilizando LibreOffice
-            command = ['libreoffice', '--headless', '--convert-to',
-                       'pdf', excel_file, '--outdir', os.path.dirname(pdf_file)]
-            # Ejecuta el comando
-            subprocess.call(command)
+            from Tools.pdf_linux import convertir
+            convertir(excel_file)
 
         else:
             # Si el sistema operativo no es compatible, genera una excepción

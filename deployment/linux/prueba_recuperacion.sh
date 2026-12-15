@@ -4,6 +4,7 @@ set -euo pipefail
 python=$1
 salida=$2
 usuario=panelci
+unset XDG_DATA_HOME
 useradd --create-home --shell /bin/bash "$usuario"
 home=/home/$usuario
 umask 022
@@ -34,7 +35,9 @@ printf 'correo.example.invalid\n993\nprueba@example.invalid\nficticia\nINBOX\n%s
     runuser -u "$usuario" -- panel-configurar-correo
 test "$(stat -c %a "$perfil")" = 600
 cp "$perfil" "$temporal/perfil.json"
-sha256sum "$archivo" "$perfil" > "$temporal/privados"
+usuarios="$catalogo/user_settings.json"
+echo '{"usuario":"demo","password":"prueba-ficticia"}' > "$usuarios"
+sha256sum "$archivo" "$perfil" "$usuarios" > "$temporal/privados"
 panel-estacionamientos-recuperacion preparar --usuario "$usuario" --perfil "$perfil"
 panel-estacionamientos-recuperacion preparar --usuario "$usuario" --perfil "$perfil" --instalar
 # Una segunda preparación conserva las mismas autorizaciones y contraseñas.
@@ -52,6 +55,7 @@ dpkg -i anterior/*.deb
 comprobar() {
     sha256sum -c "$temporal/privados"
     test "$(mariadb --no-defaults --socket="$socket" -NBe 'SELECT COUNT(*) FROM db_PUNTO_SANTA_ROSA_PV.Entradas')" = 2
+    runuser -u "$usuario" -- "$python" -c 'from Models.configuracion_respaldos import leer_perfil, conectar_local; c=conectar_local(leer_perfil(), "lector", database="db_PUNTO_SANTA_ROSA_PV"); assert c.open; c.close()'
 }
 comprobar
 dpkg -i dist/instaladores/*.deb
