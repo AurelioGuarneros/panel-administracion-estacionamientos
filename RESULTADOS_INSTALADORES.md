@@ -30,7 +30,7 @@ El `errores.log` físico de Jorge mostró que, ya con la 2026.12.14.3, el report
 ### Limitaciones pendientes
 
 - Prueba física de la 2026.12.14.4 en el equipo de Jorge: generar el reporte de un corte real en Boletos/Ingresos y confirmar Excel y PDF (y de paso el Diario de la .3, cuya corrección no tiene confirmación física aún).
-- Punta Santa Rosa PV: sigue pendiente; el archivo recibido de Jorge fue `errores.log`, no `recuperacion.log`. La causa exacta sigue en `datos/estado/logs/recuperacion.log` de su equipo o en el ZIP de su respaldo.
+- Punta Santa Rosa PV: **causa encontrada** en el `recuperacion.log` de Jorge (recibido el 2026-12-14): los 10 intentos de la noche terminan en la fase de descarga con «RuntimeError: No se encontraron correos». El programa busca en el buzón correos del remitente registrado para la estación, `hidalgo401.pv@pasesa.com.mx`, y no hay ninguno: nunca llega un ZIP a validación, así que el nombre de la base (`db_PUNTO_SANTA_ROSA_PV`) no es la causa de esta falla. Quedan dos posibilidades: que ese remitente esté mal registrado (la estación envía desde otra dirección) o que la estación no esté enviando respaldos a ese buzón. Verificación pendiente de Jorge: buscar en el buzón cualquier correo de respaldo de esa estación y confirmar su remitente exacto; si difiere, la corrección es del registro de la estación, no del código.
 - Los DEB de Ubuntu y Raspberry Pi OS siguen en la 2026.12.10.1.
 
 ## Correcciones 2026.12.14.3 · Reportes por corte de Boletos/Ingresos y Diario
