@@ -228,6 +228,24 @@ class Controller_Panel_Boletos_Ingresos:
 
         return f'Reporte_Boletos_{self.estacionamiento.replace(" ", "_")}_{range_data}', f'Reporte_Ingresos_{self.estacionamiento.replace(" ", "_")}_{range_data}'
 
+    @staticmethod
+    def _dias_y_segundos(valor):
+        # La consulta entrega los tiempos ya formateados como texto
+        # 'HH:MM:SS' (las horas pueden pasar de 24); el reporte espera
+        # los días y segundos de un timedelta. Se aceptan ambos tipos.
+        from datetime import timedelta
+        if isinstance(valor, timedelta):
+            return valor.days, valor.seconds
+        texto = str(valor).strip()
+        signo = -1 if texto.startswith('-') else 1
+        partes = texto.lstrip('-').split(':')
+        horas = int(partes[0])
+        minutos = int(partes[1]) if len(partes) > 1 else 0
+        segundos = int(partes[2]) if len(partes) > 2 else 0
+        total = signo * (horas * 3600 + minutos * 60 + segundos)
+        dias, resto = divmod(total, 86400)
+        return dias, resto
+
     def realizar_reporte_boletos(self, ruta_archivo, registros, campos, parametros):
         try:
             # Verificar que se haya realizado una consulta antes de generar un reporte
@@ -394,8 +412,7 @@ class Controller_Panel_Boletos_Ingresos:
                 for j, valor in enumerate(registro):
                     if new_campos[j] == 'Intervalo':
                         # Extraer días, horas, minutos y segundos
-                        dias = valor.days
-                        segundos_totales = valor.seconds
+                        dias, segundos_totales = self._dias_y_segundos(valor)
                         horas, segundos_totales = divmod(
                             segundos_totales, 3600)  # 3600 segundos en una hora
                         # 60 segundos en un minuto
@@ -410,8 +427,7 @@ class Controller_Panel_Boletos_Ingresos:
 
                     elif 'Promedio' in new_campos[j]:
                         # Extraer días, horas, minutos y segundos
-                        dias = valor.days
-                        segundos_totales = valor.seconds
+                        dias, segundos_totales = self._dias_y_segundos(valor)
                         horas, segundos_totales = divmod(
                             segundos_totales, 3600)  # 3600 segundos en una hora
                         # 60 segundos en un minuto
@@ -667,6 +683,8 @@ class Controller_Panel_Boletos_Ingresos:
                 'Error', f'Error: El reporte no se puede generar, verifique si no esta abierto otro archivo con el mismo nombre o seleccione correctamente la dirección donde se guardará el archivo')
         except Exception as e:
             print(e)
+            messagebox.showerror(
+                'Error', f'Error: No se puede generar el reporte, intente nuevamente.\n{e}')
 
     def realizar_reporte_ingresos(self, ruta_archivo, registros, parametros):
         try:

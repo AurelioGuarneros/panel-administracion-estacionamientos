@@ -203,7 +203,11 @@ class Controller_Panel_Dias:
             titulo = "REPORTE DIARIO"
             worksheet.merge_range('A1:L1', titulo, formato_titulo)
 
-            letter_campo_titulo = self.tools_instance.get_letter_from_column_number(len(self.campos)-1)
+            # Con pocas tarifas la letra final quedaba antes de la F y
+            # los rangos combinados del encabezado se encimaban; el bloque
+            # de quien realiza el reporte necesita llegar al menos a F.
+            letter_campo_titulo = self.tools_instance.get_letter_from_column_number(
+                max(len(self.campos)-1, 5))
 
             subtitulo = "Datos del periodo"
             worksheet.merge_range('A7:C7', subtitulo, formato_subtitulo)
@@ -450,3 +454,5 @@ class Controller_Panel_Dias:
                 'Error', f'Error: El reporte no se puede generar, verifique si no esta abierto otro archivo con el mismo nombre o seleccione correctamente la dirección donde se guardará el archivo')
         except Exception as e:
             print(e)
+            messagebox.showerror(
+                'Error', f'Error: No se puede generar el reporte, intente nuevamente.\n{e}')
