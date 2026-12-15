@@ -30,7 +30,7 @@ El `errores.log` físico de Jorge mostró que, ya con la 2026.12.14.3, el report
 ### Limitaciones pendientes
 
 - Prueba física de la 2026.12.14.4 en el equipo de Jorge: generar el reporte de un corte real en Boletos/Ingresos y confirmar Excel y PDF (y de paso el Diario de la .3, cuya corrección no tiene confirmación física aún).
-- Punta Santa Rosa PV: sigue pendiente; el archivo recibido de Jorge fue `errores.log`, no `recuperacion.log`. La causa exacta sigue en `datos/logs/recuperacion.log` de su equipo o en el ZIP de su respaldo.
+- Punta Santa Rosa PV: sigue pendiente; el archivo recibido de Jorge fue `errores.log`, no `recuperacion.log`. La causa exacta sigue en `datos/estado/logs/recuperacion.log` de su equipo o en el ZIP de su respaldo.
 - Los DEB de Ubuntu y Raspberry Pi OS siguen en la 2026.12.10.1.
 
 ## Correcciones 2026.12.14.3 · Reportes por corte de Boletos/Ingresos y Diario
@@ -66,7 +66,7 @@ En su prueba física de la 2026.12.14.2, Jorge confirmó resueltos el error al a
 ### Limitaciones pendientes
 
 - Prueba física de la 2026.12.14.3 en el equipo de Jorge: generar el reporte de un corte real en Boletos/Ingresos y en Diario (con una sola tarifa) y comprobar Excel y PDF.
-- Punta Santa Rosa PV: sigue pendiente; con la .2 el mensaje ya acota a «perfil local, MariaDB, permisos o registro de la estación», y la causa exacta queda en `datos/logs/recuperacion.log` de ese equipo, que aún no se ha recibido.
+- Punta Santa Rosa PV: sigue pendiente; con la .2 el mensaje ya acota a «perfil local, MariaDB, permisos o registro de la estación», y la causa exacta queda en `datos/estado/logs/recuperacion.log` de ese equipo, que aún no se ha recibido.
 - Los DEB de Ubuntu y Raspberry Pi OS siguen en la 2026.12.10.1: estas correcciones de código compartido aún no se publican en instaladores Linux.
 
 ## Correcciones 2026.12.14.2 · Pruebas físicas de Jorge en Windows 11
@@ -91,7 +91,7 @@ Se instala sobre la versión actual conservando configuraciones, usuarios, catá
 
 1. **Error al abrir los módulos de consulta** (General, Boletos/Ingresos, Diario, Pensiones, Ingresos Pensiones y Cambios del Sistema). Causa identificada en el registro físico `errores.log` de Jorge: `AttributeError` en `view_panel_general.py:701` y equivalentes. En la interfaz integrada el panel es un `ttk.Frame` (lo devuelve `crear_panel_embebido`), y los métodos de ventana `wm_minsize`/`wm_maxsize` se ejecutaban sobre ese Frame al final de `view_campos_consulta`. Corrección: esas llamadas solo se ejecutan en ventana independiente, con la misma condición `if not self.embebido:` que esos archivos ya usaban en su inicio. No se eliminó el registro de errores, no se ocultaron excepciones y no se alteró el diseño de las interfaces. Ingresos (ventana independiente) no presentaba el fallo y no se modificó su apertura.
 2. **Logotipo PASE desproporcionado en los reportes Excel/PDF.** Causa: el archivo del logotipo mide 2158×729 px y los controladores lo insertaban a escala 1 (una inserción a 0.3). Corrección: las 20 inserciones del logotipo en los 7 controladores de reportes usan escala uniforme 0.10, resultando **216×73 px** en el encabezado, con las proporciones originales y sin cubrir tablas, encabezados ni datos. No se modificaron el diseño, las tablas, los totales ni los datos de los reportes, ni el archivo del logotipo.
-3. **Punta Santa Rosa PV — NO resuelto; se dejó diagnóstico.** La descarga de su respaldo real termina con «Error; se conservan las bases anteriores» / «Error de actualización; revisar configuración, correo o temporal», y la causa detallada se perdía porque el flujo registraba solo el mensaje genérico. Desde esta versión, la causa queda registrada sin credenciales en `datos/logs/recuperacion.log` (tipo de excepción y motivo de validación; verificado con una prueba que reproduce el rechazo de un respaldo cuya base declarada no coincide: queda registrado «Base de origen incorrecta.»). No se cambiaron nombres de bases ni datos del catálogo. Para reproducir y resolver el caso real se necesita del respaldo de Punta Santa Rosa PV: la línea `USE ...`/`CREATE DATABASE ...` del SQL dentro del ZIP y el remitente exacto del correo que lo envía.
+3. **Punta Santa Rosa PV — NO resuelto; se dejó diagnóstico.** La descarga de su respaldo real termina con «Error; se conservan las bases anteriores» / «Error de actualización; revisar configuración, correo o temporal», y la causa detallada se perdía porque el flujo registraba solo el mensaje genérico. Desde esta versión, la causa queda registrada sin credenciales en `datos/estado/logs/recuperacion.log` (tipo de excepción y motivo de validación; verificado con una prueba que reproduce el rechazo de un respaldo cuya base declarada no coincide: queda registrado «Base de origen incorrecta.»). No se cambiaron nombres de bases ni datos del catálogo. Para reproducir y resolver el caso real se necesita del respaldo de Punta Santa Rosa PV: la línea `USE ...`/`CREATE DATABASE ...` del SQL dentro del ZIP y el remitente exacto del correo que lo envía.
 
 ### Pruebas realizadas
 
@@ -105,7 +105,7 @@ Se instala sobre la versión actual conservando configuraciones, usuarios, catá
 ### Limitaciones pendientes
 
 - Prueba física de la versión 2026.12.14.2 en el equipo Windows 11 de Jorge, realizada el 2026-12-14: confirmó que el error al abrir los 6 módulos ya no aparece y que el logotipo se ve correcto en Excel y PDF. En esa misma prueba detectó que los reportes por corte de Boletos/Ingresos y Diario no se generaban, lo que se corrigió en la 2026.12.14.3 (sección anterior).
-- Punta Santa Rosa PV: pendiente de reproducir con la información del respaldo real indicada arriba; si vuelve a fallar con esta versión, `datos/logs/recuperacion.log` de ese equipo contendrá la causa exacta.
+- Punta Santa Rosa PV: pendiente de reproducir con la información del respaldo real indicada arriba; si vuelve a fallar con esta versión, `datos/estado/logs/recuperacion.log` de ese equipo contendrá la causa exacta.
 - Persisten las limitaciones de la entrega anterior: instalador sin firma Authenticode, pruebas físicas en Raspberry Pi OS Trixie y en Lenovo con Ubuntu, y correo corporativo con credenciales reales en equipo físico.
 
 ## Estado de Windows nativo
