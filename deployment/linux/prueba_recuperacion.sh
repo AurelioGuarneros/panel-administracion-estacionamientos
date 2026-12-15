@@ -5,6 +5,7 @@ python=$1
 salida=$2
 usuario=panelci
 unset XDG_DATA_HOME
+trap 'echo "Fallo en prueba de recuperación, línea $LINENO" >&2' ERR
 useradd --create-home --shell /bin/bash "$usuario"
 home=/home/$usuario
 umask 022
@@ -31,7 +32,7 @@ catalogo="$home/.local/share/panel-estacionamientos/datos/Config/config_files"
 install -d -o "$usuario" -g "$usuario" "$catalogo"
 archivo="$catalogo/database_connection_configuration.json"
 echo '{"settings":[{"id":"demo","name_config":"PV ficticio","database":"db_PUNTO_SANTA_ROSA_PV","email":"origen@example.invalid","activo":true}]}' > "$archivo"
-printf 'correo.example.invalid\n993\nprueba@example.invalid\nficticia\nINBOX\n%s\nn\n' "$socket" |
+printf 'correo.example.invalid\n993\nprueba@example.invalid\nficticia\nINBOX\n%s\n' "$socket" |
     runuser -u "$usuario" -- panel-configurar-correo
 test "$(stat -c %a "$perfil")" = 600
 cp "$perfil" "$temporal/perfil.json"

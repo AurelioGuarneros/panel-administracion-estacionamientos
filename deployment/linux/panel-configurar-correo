@@ -12,7 +12,7 @@ else
     fi
     panel-estacionamientos --configurar-respaldos
 fi
-read -rp "¿Preparar MariaDB y el auxiliar de recuperación con sudo? [s/N] " respuesta
+read -rp "¿Preparar MariaDB y el auxiliar de recuperación con sudo? [s/N] " respuesta || exit 0
 if [[ "$respuesta" == [sS] ]]; then
     sudo panel-estacionamientos-recuperacion preparar --usuario "$(id -un)" --perfil "$perfil" --instalar
 fi
