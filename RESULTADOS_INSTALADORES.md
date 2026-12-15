@@ -2,6 +2,42 @@
 
 Rama oficial `version-funcional-jorge-raspberry`. Base funcional de Jorge `60c41e8d765d2f2c8c85adb894872b5aa21bfde0`.
 
+## Correcciones 2026.12.14.3 · Reportes por corte de Boletos/Ingresos y Diario
+
+Versión **2026.12.14.3**, compilada en el commit `3c36f91281cb3342623589666ce1d22f2abf98b1` de la rama oficial, sobre la 2026.12.14.2 (`a00f2f0`). [Ejecución de GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49465244059): el job de Windows aprobó compilación, pruebas automatizadas y verificación del instalador; el job de Linux quedó omitido a propósito (`[windows-nativo]`), por lo que **los instaladores DEB de Ubuntu y Raspberry Pi OS no se modificaron ni se reemplazaron**.
+
+### Descargar Windows 10/11 x64
+
+Artefacto `panel-windows-x64`, **75 422 434 bytes** (ZIP que contiene el instalador `PanelEstacionamientos-Windows-x64.exe`, `SHA256SUMS.txt` y `compilacion.json`). El artefacto vence el **14 de enero de 2027**. [Descargar el instalador y sus manifiestos](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49465244059/artifacts/16845131082)
+
+Digest SHA-256 del artefacto ZIP, según la API de GitHub:
+
+```text
+acc596d1cd712afbe34ae034c2b06b09a018a3ee0c1061b3d872d76fc90167b8  panel-windows-x64.zip
+```
+
+El tamaño exacto del EXE y su SHA-256 vienen en el `SHA256SUMS.txt` dentro del artefacto. Se instala sobre la versión actual conservando configuraciones, usuarios, catálogo y datos.
+
+### Errores corregidos
+
+En su prueba física de la 2026.12.14.2, Jorge confirmó resueltos el error al abrir los módulos y el tamaño del logotipo, y reportó que en **Boletos/Ingresos** y en **Diario** la consulta por corte funcionaba pero «Generar reporte» no producía ni el Excel ni el PDF, sin mensaje alguno. Ambas causas se reprodujeron localmente:
+
+1. **Boletos/Ingresos — reporte de boletos.** La consulta actual entrega los tiempos «Intervalo» y «Tiempo_Promedio» ya formateados como texto `HH:MM:SS` (la capa de consultas los formatea en Python), pero el generador del reporte esperaba objetos `timedelta` y leía `valor.days`/`valor.seconds`: moría con `'str' object has no attribute 'days'` antes de cerrar el archivo. Corrección: el generador acepta ambos tipos (texto `HH:MM:SS`, con horas que pueden pasar de 24, y `timedelta`), conservando el formato de salida del reporte.
+2. **Diario — encabezado con pocas tarifas.** La letra de la última columna se calcula desde el número de campos; con una sola tarifa quedaba en la columna E, antes de la F fija del bloque «Datos de quien realiza el reporte», y los rangos combinados se encimaban (`E8:F8` sobre `D8:E8`), así que xlsxwriter cancelaba el archivo (MergeRangeError). Con varias tarifas no ocurría. Corrección: ese bloque del encabezado llega al menos hasta la columna F; el resto del diseño no cambia.
+3. **Errores de reporte invisibles.** En ambos generadores, la excepción genérica quedaba solo en un `print(e)`, que en el ejecutable instalado no se ve en ningún lado: el usuario elegía la carpeta y no pasaba nada. Ahora esa excepción también se muestra en el diálogo de error del propio módulo, como ya hacían los demás errores de esos generadores. No se eliminó ningún registro ni se ocultaron excepciones.
+
+### Pruebas realizadas
+
+- **Reproducción previa a la corrección** con datos en la forma exacta que entrega la capa de consultas: el reporte de boletos moría con `'str' object has no attribute 'days'` sin crear archivo, y el Diario de un día y una tarifa moría con el encimado de rangos, también sin archivo.
+- **Linux (local): 173 pruebas automatizadas aprobadas** (170 anteriores + 3 nuevas en `tests/test_reportes_corte.py`): boletos con tiempos como texto genera los Excel de boletos e ingresos; Diario con una tarifa y un día genera su Excel; Diario con 6 tarifas y 30 días sigue generándolo (sin regresión). En la verificación manual, ambos casos producen también su PDF vía LibreOffice.
+- **Windows (GitHub Actions):** compilación, pruebas y verificación del instalador aprobadas en la ejecución citada.
+
+### Limitaciones pendientes
+
+- Prueba física de la 2026.12.14.3 en el equipo de Jorge: generar el reporte de un corte real en Boletos/Ingresos y en Diario (con una sola tarifa) y comprobar Excel y PDF.
+- Punta Santa Rosa PV: sigue pendiente; con la .2 el mensaje ya acota a «perfil local, MariaDB, permisos o registro de la estación», y la causa exacta queda en `datos/logs/recuperacion.log` de ese equipo, que aún no se ha recibido.
+- Los DEB de Ubuntu y Raspberry Pi OS siguen en la 2026.12.10.1: estas correcciones de código compartido aún no se publican en instaladores Linux.
+
 ## Correcciones 2026.12.14.2 · Pruebas físicas de Jorge en Windows 11
 
 Versión **2026.12.14.2**, compilada en el commit `a00f2f09c1155ee7407a5fca6bbd2226f4cfd19c` de la rama oficial, sobre la base funcional de Windows 2026.12.14.1 (`f3e7ea3`). [Ejecución de GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49420144262): el job de Windows aprobó compilación, pruebas automatizadas y verificación del instalador; el job de Linux quedó omitido a propósito (`[windows-nativo]`), por lo que **los instaladores DEB de Ubuntu y Raspberry Pi OS no se modificaron ni se reemplazaron** y siguen vigentes los de 2026.12.10.1.
@@ -37,7 +73,7 @@ Se instala sobre la versión actual conservando configuraciones, usuarios, catá
 
 ### Limitaciones pendientes
 
-- Prueba física de la versión 2026.12.14.2 en el equipo Windows 11 de Jorge: abrir los 6 módulos sin mensaje de error y generar un reporte real comprobando el tamaño del logotipo en Excel y PDF.
+- Prueba física de la versión 2026.12.14.2 en el equipo Windows 11 de Jorge, realizada el 2026-12-14: confirmó que el error al abrir los 6 módulos ya no aparece y que el logotipo se ve correcto en Excel y PDF. En esa misma prueba detectó que los reportes por corte de Boletos/Ingresos y Diario no se generaban, lo que se corrigió en la 2026.12.14.3 (sección anterior).
 - Punta Santa Rosa PV: pendiente de reproducir con la información del respaldo real indicada arriba; si vuelve a fallar con esta versión, `datos/logs/recuperacion.log` de ese equipo contendrá la causa exacta.
 - Persisten las limitaciones de la entrega anterior: instalador sin firma Authenticode, pruebas físicas en Raspberry Pi OS Trixie y en Lenovo con Ubuntu, y correo corporativo con credenciales reales en equipo físico.
 
