@@ -2,6 +2,37 @@
 
 Rama oficial `version-funcional-jorge-raspberry`. Base funcional de Jorge `60c41e8d765d2f2c8c85adb894872b5aa21bfde0`.
 
+## Correcciones 2026.12.14.4 · Título de ventana en el reporte de Boletos (modo integrado)
+
+Versión **2026.12.14.4**, compilada en el commit `27be6bcc8393346fa349175b2dc3d6a772ab97bf` de la rama oficial, sobre la 2026.12.14.3 (`3c36f91`). [Ejecución de GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49470991252): el job de Windows aprobó compilación, pruebas automatizadas y verificación del instalador; el job de Linux quedó omitido a propósito (`[windows-nativo]`), por lo que **los instaladores DEB de Ubuntu y Raspberry Pi OS no se modificaron ni se reemplazaron**.
+
+### Descargar Windows 10/11 x64
+
+Artefacto `panel-windows-x64`, **75 427 063 bytes** (ZIP que contiene el instalador `PanelEstacionamientos-Windows-x64.exe`, `SHA256SUMS.txt` y `compilacion.json`). El artefacto vence el **14 de enero de 2027**. [Descargar el instalador y sus manifiestos](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49470991252/artifacts/16847666792)
+
+Digest SHA-256 del artefacto ZIP, según la API de GitHub:
+
+```text
+f5525cf43ea2671a570d3cc6be8b96b5e13c2d14bf61275413d7d26fec9aadda  panel-windows-x64.zip
+```
+
+El tamaño exacto del EXE y su SHA-256 vienen en el `SHA256SUMS.txt` dentro del artefacto. Se instala sobre la versión actual conservando configuraciones, usuarios, catálogo y datos.
+
+### Error corregido
+
+El `errores.log` físico de Jorge mostró que, ya con la 2026.12.14.3, el reporte de Boletos/Ingresos seguía muriendo en `controller_panel_boletos_ingresos.py:193` (`realizar_reporte`), en intentos del 2026-12-14 a las 23:08–23:16 CST. Causa: `realizar_reporte` ejecuta `ventana.title(...)` sobre el objeto que le pasa la vista, y en la interfaz integrada ese objeto es el `ttk.Frame` del panel, que no tiene método `title`: el `AttributeError` ocurría justo después de elegir la carpeta y **antes** de generar cualquier archivo, tapando la corrección de tiempos de la .3 (que era el error siguiente en el mismo flujo). Es la misma familia del error de `wm_minsize`/`wm_maxsize` corregido en la .2. Corrección: el título solo se establece cuando el objeto es una ventana independiente (`isinstance(ventana, Toplevel)`), el mismo criterio aplicado en las vistas. La reproducción local de la .3 no lo detectó porque le pasaba una ventana real al generador; la prueba de regresión ahora le pasa el Frame del panel integrado, que es el objeto real en producción.
+
+### Pruebas realizadas
+
+- **Linux (local): 173 pruebas automatizadas aprobadas**, incluida la prueba de boletos actualizada para usar el Frame integrado: genera los Excel de boletos e ingresos sin excepciones ni diálogos de error.
+- **Windows (GitHub Actions):** compilación, pruebas y verificación del instalador aprobadas en la ejecución citada.
+
+### Limitaciones pendientes
+
+- Prueba física de la 2026.12.14.4 en el equipo de Jorge: generar el reporte de un corte real en Boletos/Ingresos y confirmar Excel y PDF (y de paso el Diario de la .3, cuya corrección no tiene confirmación física aún).
+- Punta Santa Rosa PV: sigue pendiente; el archivo recibido de Jorge fue `errores.log`, no `recuperacion.log`. La causa exacta sigue en `datos/logs/recuperacion.log` de su equipo o en el ZIP de su respaldo.
+- Los DEB de Ubuntu y Raspberry Pi OS siguen en la 2026.12.10.1.
+
 ## Correcciones 2026.12.14.3 · Reportes por corte de Boletos/Ingresos y Diario
 
 Versión **2026.12.14.3**, compilada en el commit `3c36f91281cb3342623589666ce1d22f2abf98b1` de la rama oficial, sobre la 2026.12.14.2 (`a00f2f0`). [Ejecución de GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49465244059): el job de Windows aprobó compilación, pruebas automatizadas y verificación del instalador; el job de Linux quedó omitido a propósito (`[windows-nativo]`), por lo que **los instaladores DEB de Ubuntu y Raspberry Pi OS no se modificaron ni se reemplazaron**.
