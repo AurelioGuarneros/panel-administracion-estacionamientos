@@ -2,6 +2,41 @@
 
 Rama oficial `version-funcional-jorge-raspberry`. Base funcional de Jorge `60c41e8d765d2f2c8c85adb894872b5aa21bfde0`.
 
+## Mejoras 2026.12.15.5 · Importar ZIP de respaldo desde archivo y ver perfil de correo
+
+Versión **2026.12.15.5** (quinta entrega del Panel; primera construida el 15 de diciembre), compilada en el commit `3a9b70ff9f8ea3b5a5c2e61187d507e4bc255d96` de la rama oficial, sobre la 2026.12.14.4 (`27be6bc`). [Ejecución de GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49484019368): el job de Windows aprobó compilación, pruebas automatizadas y verificación del instalador; el job de Linux quedó omitido a propósito (`[windows-nativo]`), por lo que **los instaladores DEB de Ubuntu y Raspberry Pi OS no se modificaron ni se reemplazaron**. Incluye todas las correcciones de la .2, la .3 y la .4.
+
+### Descargar Windows 10/11 x64
+
+Artefacto `panel-windows-x64`, **75 426 814 bytes** (ZIP que contiene el instalador `PanelEstacionamientos-Windows-x64.exe`, `SHA256SUMS.txt` y `compilacion.json`). El artefacto vence el **14 de enero de 2027**. [Descargar el instalador y sus manifiestos](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49484019368/artifacts/16852662117)
+
+Digest SHA-256 del artefacto ZIP, según la API de GitHub:
+
+```text
+b1ca8f68994271d5a9f432ed9cca37fee41ba552f07d805e42f4fa9c824b2d0d  panel-windows-x64.zip
+```
+
+El tamaño exacto del EXE y su SHA-256 vienen en el `SHA256SUMS.txt` dentro del artefacto. Se instala sobre la versión actual conservando configuraciones, usuarios, catálogo y datos.
+
+### Qué cambia
+
+1. **Botón «Importar ZIP desde archivo»** en la ventana de Estado de actualización: importa el respaldo de la estación seleccionada desde un archivo ZIP local, recibido por cualquier medio (correo personal, WhatsApp, USB), para los casos en que el flujo de correo no puede traerlo. Aplica exactamente las mismas validaciones que el respaldo descargado del correo: tamaño máximo, estructura y **SQL completo validado antes de tocar MariaDB**; el archivo queda copiado en el directorio autorizado con el nombre canónico `respaldo_uid_manual_<sha>.zip`; si ese mismo respaldo ya está activado, no lo duplica; la base anterior se conserva si algo falla; y la importación queda registrada en el Estado como cualquier otra (uid «manual»).
+2. **Botón «Ver perfil de correo»** en la misma ventana: muestra servidor, puerto, usuario y carpeta IMAP del perfil de recuperación configurado en esa máquina, **sin mostrar la contraseña**. Sirve para comprobar a qué buzón central está conectada cada instalación.
+3. **Registros unificados en Windows:** `recuperacion.log` ahora se escribe en `datos/logs`, junto a `errores.log` (antes quedaba en `datos/estado/logs`).
+
+No se modificó ninguna función que ya trabajaba: la importación desde archivo reutiliza el mismo mecanismo temporal y de activación del flujo de correo.
+
+### Pruebas realizadas
+
+- **Linux (local): suite completa aprobada**, incluidas 3 pruebas nuevas de la importación desde archivo: importación válida que copia, activa y registra; no duplicación cuando el mismo ZIP ya está activado; y rechazo de un ZIP con SQL peligroso y de un archivo que no es ZIP, sin tocar MariaDB ni crear el directorio de respaldos.
+- **Windows (GitHub Actions):** compilación, pruebas y verificación del instalador aprobadas en la ejecución citada.
+
+### Limitaciones pendientes
+
+- Prueba física de Jorge con esta versión: instalarla sobre la actual y (a) generar el reporte de Boletos/Ingresos y el Diario — la validación física que quedó pendiente de la .4 se traslada a esta versión, que la incluye —; (b) cuando la estación entregue el ZIP vigente de Punta Santa Rosa PV, importarlo con el nuevo botón y confirmar que su base abre en «Cargar información».
+- Punta Santa Rosa PV: el ZIP vigente tiene que salir de la estación (sin internet desde inicios de noviembre, según Aurelio, por confirmar con la estación); el mensaje para pedirlo ya está redactado. El detalle completo del caso está en las limitaciones de la sección de la .4.
+- Los DEB de Ubuntu y Raspberry Pi OS siguen en la 2026.12.10.1: estas mejoras llegarán a Linux cuando se decida regenerarlos.
+
 ## Correcciones 2026.12.14.4 · Título de ventana en el reporte de Boletos (modo integrado)
 
 Versión **2026.12.14.4**, compilada en el commit `27be6bcc8393346fa349175b2dc3d6a772ab97bf` de la rama oficial, sobre la 2026.12.14.3 (`3c36f91`). [Ejecución de GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49470991252): el job de Windows aprobó compilación, pruebas automatizadas y verificación del instalador; el job de Linux quedó omitido a propósito (`[windows-nativo]`), por lo que **los instaladores DEB de Ubuntu y Raspberry Pi OS no se modificaron ni se reemplazaron**.
