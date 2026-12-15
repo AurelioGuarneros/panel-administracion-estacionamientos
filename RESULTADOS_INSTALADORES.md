@@ -2,6 +2,32 @@
 
 Rama oficial `version-funcional-jorge-raspberry`. Base funcional de Jorge `60c41e8d765d2f2c8c85adb894872b5aa21bfde0`.
 
+## Linux 2026.12.15.6 · Ubuntu y Raspberry Pi
+
+[Publicación y sumas SHA-256](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/releases/tag/linux-2026.12.15.6) · [Compilación y pruebas en GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49628493354) · Commit `b1f9135eb3aed0770c06e704f48296e556475cfc` de la rama oficial.
+
+| Sistema | Descarga | Bytes | SHA-256 |
+|---|---|---:|---|
+| Ubuntu 24.04 AMD64 | [DEB](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/releases/download/linux-2026.12.15.6/panel-estacionamientos_2026.12.15.6%2Bubuntu24.04_amd64.deb) | 33533954 | `223db0c592cf45fc8ef06f5926a27cea580c8be863d46f1843d3b7f705f4af50` |
+| Raspberry Pi OS Trixie ARM64 | [DEB](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/releases/download/linux-2026.12.15.6/panel-estacionamientos_2026.12.15.6%2Btrixie_arm64.deb) | 30712452 | `19c4e7e98ee0d656591cf198c2b56256f2a623b37067317c66fdcd3710118215` |
+
+### Instalación y actualización
+
+Descarga el DEB de tu arquitectura y [SHA256SUMS.txt](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/releases/download/linux-2026.12.15.6/SHA256SUMS.txt) en la misma carpeta. Cierra el Panel. Desde esa carpeta ejecuta `sha256sum --ignore-missing -c SHA256SUMS.txt` y comprueba que el archivo elegido aparece como correcto. Instala con `sudo apt install ./NOMBRE_DEL_PAQUETE.deb`, sustituyendo el nombre por el descargado. Para actualizar, instala directamente encima de la versión anterior. El DEB incluye el auxiliar Linux y solicita a APT MariaDB Server y LibreOffice Calc para recuperación y PDF.
+
+En un equipo nuevo, abre el Panel y completa el primer inicio o importa la configuración autorizada. Cierra el Panel, comprueba que el servicio MariaDB esté activo y abre **Panel de Estacionamientos — Configurar correo** desde el menú o ejecuta `panel-configurar-correo` como usuario normal. El asistente usa el configurador IMAP TLS existente. Solicita confirmación antes de preparar las cuentas locales y el auxiliar mediante sudo. Si el perfil ya existe, lo conserva. En una actualización funcional no hace falta repetir el asistente.
+
+### Verificación automatizada
+
+- Ubuntu 24.04 AMD64 y Debian 13 Trixie ARM64 en ejecutores nativos. En cada uno pasaron 176 pruebas. Xvfb abrió, cerró y volvió a abrir General, Boletos/Ingresos, Diario, Pensiones, Ingresos de Pensiones y Cambios del Sistema con datos ficticios en el código común. El ejecutable instalado pasó su prueba gráfica de inicio y catálogo.
+- Se reutilizó la corrección `a00f2f0` en las seis vistas y las 20 inserciones Excel. La muestra XLSX midió 216 × 73 píxeles. En Ubuntu, Calc recalculaba el ancho según las columnas. La conversión usa las dimensiones de Excel en una copia temporal. El PDF de muestra y la primera página del reporte Diario midieron 162 × 55 puntos en ambos sistemas. Se corrigió también la llamada de Pensiones al conversor.
+- Instalación nueva, reinstalación y actualización desde los DEB publicados 2026.12.10.1. Se verificaron las huellas del perfil privado, catálogo y archivo de usuario ficticio, la conexión del lector y dos filas restauradas. MariaDB se ejecutó en una instancia desechable por socket. El configurador creó el perfil con permisos 0600. La preparación repetida conservó el perfil. La prueba con IMAP simulado validó ZIP, importación, activación, deduplicación y consultas reales a MariaDB.
+- Se inspeccionaron los paquetes sin fuentes Python originales ni directorio Git. El instalador Windows publicado se conserva.
+
+### Verificación física pendiente
+
+La prueba en Ubuntu 24.04.5 con MariaDB 10.11.14, Pino Suárez 27 y el corte 6012 corresponde a 2026.12.10.1. En la nueva versión falta confirmar en la laptop y en Raspberry Pi OS Trixie el arranque tras reiniciar, los accesos del escritorio, la conservación de datos reales, el correo corporativo, las seis consultas y la impresión. La ejecución ARM64 usa Debian 13 y no cubre el hardware ni el escritorio de la Raspberry Pi.
+
 ## Mejoras 2026.12.15.5 · Importar ZIP de respaldo desde archivo y ver perfil de correo
 
 Versión **2026.12.15.5** (quinta entrega del Panel; primera construida el 15 de diciembre), compilada en el commit `3a9b70ff9f8ea3b5a5c2e61187d507e4bc255d96` de la rama oficial, sobre la 2026.12.14.4 (`27be6bc`). [Ejecución de GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49484019368): el job de Windows aprobó compilación, pruebas automatizadas y verificación del instalador; el job de Linux quedó omitido a propósito (`[windows-nativo]`), por lo que **los instaladores DEB de Ubuntu y Raspberry Pi OS no se modificaron ni se reemplazaron**. Incluye todas las correcciones de la .2, la .3 y la .4.
