@@ -10,7 +10,7 @@ case "$ID:$VERSION_ID:$arquitectura" in
     debian:13:arm64) plataforma=trixie; python_abi=3.13; python_siguiente=3.14 ;;
     *) echo "Entorno de compilación incompatible: $ID $VERSION_ID $arquitectura" >&2; exit 1 ;;
 esac
-version=2026.12.10.1
+version=2026.12.15.6
 paquete=panel-estacionamientos
 nombre="${paquete}_${version}+${plataforma}_${arquitectura}"
 temporal=$(mktemp -d)
@@ -19,7 +19,8 @@ python3 -m venv "$temporal/venv"
 python="$temporal/venv/bin/python"
 "$python" -m pip install -r deployment/windows/requirements-build.txt
 "$python" -m pip check
-"$python" deployment/windows/pruebas.py
+timeout -k 10 180 xvfb-run -a "$python" deployment/windows/pruebas.py
+timeout -k 10 90 env PYTHONPATH=. "$python" deployment/linux/prueba_pdf.py
 "$python" -m PyInstaller --noconfirm --clean deployment/windows/panel.spec
 
 raiz="$temporal/deb"
@@ -28,6 +29,8 @@ mkdir -p "$destino" "$raiz/DEBIAN" "$raiz/usr/bin"
 cp -a dist/PanelEstacionamientos/. "$destino/"
 /usr/bin/python3 deployment/linux/compilar_recuperacion.py "$raiz"
 install -m755 deployment/linux/panel-estacionamientos-recuperacion "$raiz/usr/bin/"
+install -m755 deployment/linux/panel-configurar-correo "$raiz/usr/bin/"
+install -Dm644 deployment/linux/panel-configurar-correo.desktop "$raiz/usr/share/applications/panel-configurar-correo.desktop"
 
 no_distribuibles=$(find "$raiz" \( -name .git -o -name '*.py' -o -name '*.pyw' -o -name '*.sqlite*' -o -name '*.sql' -o -name recuperacion.json -o -name '*_settings.json' -o -name database_connection_configuration.json \) -print)
 if [[ -n "$no_distribuibles" ]]; then
@@ -46,8 +49,7 @@ Architecture: $arquitectura
 Maintainer: Panel de Estacionamientos
 Section: office
 Priority: optional
-Depends: libc6, libx11-6, ca-certificates, python3 (>= $python_abi), python3 (<< $python_siguiente), python3-pymysql, mariadb-client, sudo, socat
-Suggests: mariadb-server
+Depends: libc6, libx11-6, ca-certificates, python3 (>= $python_abi), python3 (<< $python_siguiente), python3-pymysql, mariadb-client, sudo, socat, mariadb-server, libreoffice-calc
 Description: Panel de administración de estacionamientos
  Consultas, reportes y administración de estacionamientos.
 CONTROL

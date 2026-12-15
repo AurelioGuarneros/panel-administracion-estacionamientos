@@ -4,6 +4,7 @@ cd "$(dirname "$0")/../.."
 
 artefactos="$PWD/dist/instaladores"
 arquitectura=$(dpkg --print-architecture)
+(cd anterior && sha256sum -c "SHA256SUMS-$arquitectura.txt")
 paquete=panel-estacionamientos
 deb=("$artefactos"/"${paquete}_"*"_$arquitectura.deb")
 test "${#deb[@]}" -eq 1

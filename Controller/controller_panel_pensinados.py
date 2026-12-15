@@ -367,7 +367,7 @@ class Controller_Panel_Pensionados:
             os.chmod(ruta_archivo, 0o777)
 
             self.tools_instance.convert_excel_to_pdf(
-                excel_file=ruta_archivo, pdf_file=f'{ruta_archivo[:-5]}.pdf')
+                ruta_archivo)
             messagebox.showinfo('Mensaje', 'El reporte fue generado con exito')
 
         # Manejo de errores

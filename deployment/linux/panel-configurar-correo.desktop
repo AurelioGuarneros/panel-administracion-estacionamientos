@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Panel de Estacionamientos — Configurar correo
+Exec=panel-configurar-correo
+Terminal=true
+Icon=panel-estacionamientos
+Categories=Office;

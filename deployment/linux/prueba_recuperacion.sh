@@ -26,13 +26,15 @@ mariadb-admin --no-defaults --socket="$socket" ping --silent || { cat "$temporal
 
 install -d -m700 -o "$usuario" -g "$usuario" "$home/.config" "$home/.config/panel-estacionamientos"
 perfil="$home/.config/panel-estacionamientos/recuperacion.json"
-cat > "$temporal/perfil.json" <<JSON
-{"version":1,"imap":{"host":"correo.example.invalid","puerto":993,"usuario":"prueba@example.invalid","password":"ficticia","carpeta":"INBOX"},
- "mariadb":{"socket":"$socket","lector":{"user":"panel_lect_0123456789ab","password":"ficticia"},
- "importador":{"user":"panel_imp_0123456789ab","password":"ficticia"}},
- "estaciones":[{"id":"demo","name_config":"PV ficticio","database":"db_PUNTO_SANTA_ROSA_PV","email":"origen@example.invalid","activo":true}]}
-JSON
-install -m600 -o "$usuario" -g "$usuario" "$temporal/perfil.json" "$perfil"
+catalogo="$home/.local/share/panel-estacionamientos/datos/Config/config_files"
+install -d -o "$usuario" -g "$usuario" "$catalogo"
+archivo="$catalogo/database_connection_configuration.json"
+echo '{"settings":[{"id":"demo","name_config":"PV ficticio","database":"db_PUNTO_SANTA_ROSA_PV","email":"origen@example.invalid","activo":true}]}' > "$archivo"
+printf 'correo.example.invalid\n993\nprueba@example.invalid\nficticia\nINBOX\n%s\nn\n' "$socket" |
+    runuser -u "$usuario" -- panel-configurar-correo
+test "$(stat -c %a "$perfil")" = 600
+cp "$perfil" "$temporal/perfil.json"
+sha256sum "$archivo" "$perfil" > "$temporal/privados"
 panel-estacionamientos-recuperacion preparar --usuario "$usuario" --perfil "$perfil"
 panel-estacionamientos-recuperacion preparar --usuario "$usuario" --perfil "$perfil" --instalar
 # Una segunda preparación conserva las mismas autorizaciones y contraseñas.
@@ -44,3 +46,15 @@ chmod 0755 "$(dirname "$python")/../.."
 test -x /usr/local/sbin/panel-activar-seguro
 timeout --kill-after=10s 120s runuser -u "$usuario" -- "$python" deployment/linux/prueba_recuperacion.py > "$salida"
 test "$(find /var/backups/panel-estacionamientos -name '*.sql' -size +0c | wc -l)" -eq 1
+# Probar el paquete anterior y la actualización con una base activa.
+dpkg --remove panel-estacionamientos
+dpkg -i anterior/*.deb
+comprobar() {
+    sha256sum -c "$temporal/privados"
+    test "$(mariadb --no-defaults --socket="$socket" -NBe 'SELECT COUNT(*) FROM db_PUNTO_SANTA_ROSA_PV.Entradas')" = 2
+}
+comprobar
+dpkg -i dist/instaladores/*.deb
+comprobar
+runuser -u "$usuario" -- panel-estacionamientos-recuperacion perfil > /dev/null
+echo 'Actualización desde 2026.12.10.1 con catálogo, credenciales y dos filas conservadas' >> "$salida"

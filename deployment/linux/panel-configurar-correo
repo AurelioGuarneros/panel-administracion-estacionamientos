@@ -1,0 +1,18 @@
+#!/bin/bash
+set -eu
+trap 'if [[ -t 0 ]]; then read -rp "Pulsa Intro para cerrar." || true; fi' EXIT
+perfil="$HOME/.config/panel-estacionamientos/recuperacion.json"
+if [[ -e "$perfil" ]]; then
+    echo "Se conserva el perfil existente. Continúa solo si falta preparar MariaDB."
+else
+    catalogo="${XDG_DATA_HOME:-$HOME/.local/share}/panel-estacionamientos/datos/Config/config_files/database_connection_configuration.json"
+    if [[ ! -f "$catalogo" ]]; then
+        echo "Abre primero el Panel para inicializar tu catálogo y vuelve a este asistente."
+        exit 1
+    fi
+    panel-estacionamientos --configurar-respaldos
+fi
+read -rp "¿Preparar MariaDB y el auxiliar de recuperación con sudo? [s/N] " respuesta
+if [[ "$respuesta" == [sS] ]]; then
+    sudo panel-estacionamientos-recuperacion preparar --usuario "$(id -un)" --perfil "$perfil" --instalar
+fi
