@@ -190,7 +190,10 @@ class Controller_Panel_Boletos_Ingresos:
             path, name_reporte_boletos) + '.xlsx'
         reporte_ingresos = os.path.join(path, reporte_ingresos) + '.xlsx'
 
-        ventana.title(f'Panel de administración reporte de boletos e ingresos -> Generando reportes...')
+        # En la interfaz integrada «ventana» es el Frame del panel, sin
+        # método title; solo una ventana independiente lo tiene.
+        if isinstance(ventana, Toplevel):
+            ventana.title(f'Panel de administración reporte de boletos e ingresos -> Generando reportes...')
 
         self.realizar_reporte_boletos(
                 name_reporte_boletos, registros_boletos, campos, parametros)
@@ -198,7 +201,8 @@ class Controller_Panel_Boletos_Ingresos:
         self.realizar_reporte_ingresos(
                 reporte_ingresos, registros_ingresos, parametros)
 
-        ventana.title(f'Panel de administración reporte de boletos e ingresos')
+        if isinstance(ventana, Toplevel):
+            ventana.title(f'Panel de administración reporte de boletos e ingresos')
             
 
 

@@ -65,8 +65,12 @@ class ReportesCorteTests(unittest.TestCase):
             registros = [('00:00:00', 10, 250.0, '00:45:00', 250.0),
                          ('25:00:00', 5, 120.0, '01:05:00', 120.0)]
             ingresos = [('Normal', 370.0, 15), ('Cortesia', 0.0, 2)]
+            # En la interfaz integrada la vista pasa el Frame del panel,
+            # no una ventana: realizar_reporte no debe pedirle title().
+            from tkinter import ttk
+            marco = ttk.Frame(self.root)
             c.realizar_reporte((registros, campos), ingresos,
-                               {'corte_numero': 7}, self.root)
+                               {'corte_numero': 7}, marco)
         msg.showerror.assert_not_called()
         nombres = os.listdir(self.tmp)
         self.assertTrue(any(n.startswith('Reporte_Boletos_') and n.endswith('.xlsx')
