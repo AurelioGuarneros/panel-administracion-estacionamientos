@@ -1,6 +1,6 @@
 """Estado local y actualización explícita en segundo plano, solo para administradores."""
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 import queue
 import threading
 
@@ -75,6 +75,10 @@ class ViewEstadoActualizaciones:
             boton = ttk.Button(botones, text=texto, command=lambda i=importar,t=todos: self.actualizar(i,t))
             boton.pack(side='left',padx=3)
             self.acciones.append(boton)
+        boton_archivo = ttk.Button(botones, text='Importar ZIP desde archivo', command=self.importar_desde_archivo)
+        boton_archivo.pack(side='left', padx=3)
+        self.acciones.append(boton_archivo)
+        ttk.Button(botones, text='Ver perfil de correo', command=self.ver_perfil).pack(side='left', padx=3)
         ttk.Button(botones, text='Volver', command=self.cerrar).pack(side='right')
         if not self.embebido:
             self.window.bind('<Configure>', self.redimensionar)
@@ -191,6 +195,49 @@ class ViewEstadoActualizaciones:
             )
             return False
         return True
+
+    def ver_perfil(self):
+        try:
+            from Models.configuracion_respaldos import leer_perfil
+            perfil = leer_perfil(obligatorio=False)
+            if not perfil:
+                raise ValueError('sin perfil')
+            imap = perfil['imap']
+            texto = ('Servidor: ' + str(imap['host']) + ':' + str(imap['puerto'])
+                     + '\nUsuario: ' + str(imap['usuario'])
+                     + '\nCarpeta: ' + str(imap['carpeta']))
+        except Exception:
+            texto = 'No se pudo leer el perfil de recuperación configurado en esta máquina.'
+        messagebox.showinfo('Perfil de correo de recuperación', texto, parent=self.window)
+
+    def importar_desde_archivo(self):
+        if self.ocupado: return
+        if not self.solicitar_clave_correo(): return
+        seleccion = self.tabla.selection()
+        if not seleccion: return
+        nombre = self.registros[int(seleccion[0])]['nombre']
+        ruta = filedialog.askopenfilename(parent=self.window,
+                                          title='Seleccionar el ZIP de respaldo de ' + nombre,
+                                          filetypes=[('Respaldo ZIP', '*.zip')])
+        if not ruta: return
+        if not messagebox.askokcancel('Importar ZIP desde archivo',
+                                      'Se validará e importará el archivo:\n' + ruta
+                                      + '\n\npara la estación «' + nombre + '». La base anterior se conserva si la validación falla.',
+                                      parent=self.window): return
+        self.ocupado = True
+        for boton in self.acciones: boton.configure(state='disabled')
+        self.aviso.configure(text='Importando respaldo desde archivo. La base anterior se conserva hasta validar y activar la nueva.')
+        def trabajar():
+            try:
+                from actualizador_respaldos import ActualizadorRespaldos
+                servicio = ActualizadorRespaldos(config_path=self.modelo.catalogo.ruta, directorio=self.modelo.ruta.parent)
+                servicio.importar_archivo(nombre, ruta)
+                texto = nombre + ': Importado y activado desde archivo'
+            except Exception:
+                texto = 'No se completó la importación. Revisa que el ZIP sea el respaldo de la estación elegida, el perfil local, MariaDB o el registro. No se muestran credenciales.'
+            self.cola.put(texto)
+        threading.Thread(target=trabajar, daemon=False).start()
+        self.window.after(100, self.recoger)
 
     def actualizar(self, importar, todos):
         if self.ocupado: return

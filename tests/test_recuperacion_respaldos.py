@@ -123,6 +123,37 @@ class RecuperacionTests(unittest.TestCase):
         self.assertEqual(self.servicio.obtener_ultima_importacion('PV ficticio')['uid'],'1')
         self.assertEqual(self.servicio.obtener_ultima_importacion('PV ficticio')['fecha'],1793376000.0)
 
+    def test_importar_archivo_valido_copia_activa_y_registra(self):
+        origen = self.raiz/'entregado_por_otro_medio.zip'; origen.write_bytes(zip_ficticio())
+        def activar_falso(nombre, uid, archivo, sha256=None):
+            # La activación real registra la importación al final; el doble lo imita.
+            self.servicio.registrar_importacion(nombre, uid, archivo)
+        with patch.object(self.servicio,'recibo_activacion',return_value=None), patch.object(self.servicio,'restaurar_temporal') as restaurar, patch.object(self.servicio,'activar_preparacion',side_effect=activar_falso) as activar, patch.object(self.servicio,'_temporal_tiene_tablas',return_value=False):
+            resultado = self.servicio.importar_archivo('PV ficticio', origen)
+        restaurar.assert_called_once(); activar.assert_called_once()
+        destino = Path(resultado['archivo'])
+        self.assertTrue(destino.is_file())
+        self.assertTrue(destino.name.startswith('respaldo_uid_manual_'))
+        self.assertEqual(destino.parent.name, 'db_PUNTO_SANTA_ROSA_PV')
+        self.assertEqual(self.servicio.obtener_ultima_importacion('PV ficticio')['uid'], 'manual')
+
+    def test_importar_archivo_no_duplica_si_ya_activado(self):
+        origen = self.raiz/'entregado.zip'; origen.write_bytes(zip_ficticio())
+        sha = hashlib.sha256(origen.read_bytes()).hexdigest()
+        with patch.object(self.servicio,'recibo_activacion',return_value={'sha256':sha,'fecha':1793376000.0}), patch.object(self.servicio,'restaurar_temporal') as restaurar, patch.object(self.servicio,'activar_preparacion') as activar:
+            self.servicio.importar_archivo('PV ficticio', origen)
+        restaurar.assert_not_called(); activar.assert_not_called()
+        self.assertEqual(self.servicio.obtener_ultima_importacion('PV ficticio')['uid'], 'manual')
+
+    def test_importar_archivo_rechaza_sql_peligroso_y_no_zip(self):
+        malo = self.raiz/'malo.zip'; malo.write_bytes(zip_ficticio('DROP DATABASE mysql;'))
+        with patch.object(self.servicio,'restaurar_temporal') as restaurar:
+            with self.assertRaises(Exception): self.servicio.importar_archivo('PV ficticio', malo)
+        restaurar.assert_not_called()
+        self.assertFalse((self.raiz/'respaldos').exists())
+        texto = self.raiz/'no_es_zip.txt'; texto.write_bytes(zip_ficticio())
+        with self.assertRaises(ValueError): self.servicio.importar_archivo('PV ficticio', texto)
+
     def test_fallo_de_restauracion_no_activa_y_registra_error(self):
         with patch.object(self.servicio,'descargar_respaldo',return_value=self.respaldo()), patch.object(self.servicio,'recibo_activacion',return_value=None), patch.object(self.servicio,'restaurar_temporal',side_effect=RuntimeError('SECRETO_FICTICIO')), patch.object(self.servicio,'activar_preparacion') as activar:
             with self.assertRaises(RuntimeError): self.servicio.actualizar_estacion('PV ficticio')

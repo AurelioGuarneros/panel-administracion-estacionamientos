@@ -391,6 +391,12 @@ class ActualizadorRespaldos:
             if isinstance(exc, ValueError) or (isinstance(exc, RuntimeError) and str(exc) in self._CAUSAS_SEGURAS):
                 mensaje = str(exc)[:300]
             carpeta = self.directorio / 'logs'
+            import sys
+            if sys.platform == 'win32' and getattr(sys, 'frozen', False):
+                # En Windows ambos registros viven en datos/logs: el de
+                # recuperación no queda en datos/estado/logs.
+                from Tools.entorno_windows import datos_usuario
+                carpeta = datos_usuario() / 'logs'
             carpeta.mkdir(parents=True, exist_ok=True)
             archivo = carpeta / 'recuperacion.log'
             if archivo.exists() and archivo.stat().st_size > 1024 * 1024:
@@ -585,6 +591,64 @@ class ActualizadorRespaldos:
         except Exception as exc:
             self.registrar_causa_error(nombre, 'importacion', exc)
             self.registrar_evento(nombre,'importacion','Error de importación; revisar temporal o auxiliar',respaldo)
+            raise
+
+    def importar_archivo(self, nombre, ruta_zip):
+        from Models.bloqueo_respaldos import bloqueo
+        with bloqueo(self.directorio/'actualizacion.lock'):
+            return self._importar_archivo(nombre, ruta_zip)
+
+    def _importar_archivo(self, nombre, ruta_zip):
+        """Importa un ZIP de respaldo entregado por otro medio (archivo local).
+
+        Aplica las mismas validaciones que el respaldo descargado del correo:
+        tamaño, estructura y SQL completo antes de tocar MariaDB. El archivo
+        queda copiado en la carpeta autorizada con el nombre canónico y la
+        base anterior se conserva si algo falla.
+        """
+        estaciones = {e['nombre']: e for e in self.listar_estacionamientos()}
+        if nombre not in estaciones: raise ValueError('Estacionamiento no activo o desconocido')
+        base = estaciones[nombre]['database']
+        if not re.fullmatch(r'db_[A-Za-z0-9_]+', base): raise ValueError('Nombre de base no permitido')
+        origen = Path(ruta_zip)
+        if not origen.is_file(): raise ValueError('No se encontró el archivo seleccionado.')
+        if origen.suffix.lower() != '.zip': raise ValueError('El archivo seleccionado no es un ZIP.')
+        if origen.stat().st_size > MAX_ZIP: raise ValueError('El respaldo excede el tamaño permitido.')
+        # Prevalidar el SQL completo antes de copiar ni conectar MariaDB.
+        for _ in sql_validado(origen, base): pass
+        sha = huella_archivo(origen)
+        carpeta = self.directorio / 'respaldos' / base
+        carpeta.mkdir(parents=True, exist_ok=True, mode=0o700)
+        destino = carpeta / ('respaldo_uid_manual_' + sha[:16] + '.zip')
+        if origen.resolve() != destino.resolve():
+            with tempfile.NamedTemporaryFile(dir=carpeta, prefix='.importacion_', delete=False) as tmp:
+                ruta_tmp = Path(tmp.name)
+                tmp.write(origen.read_bytes())
+            try:
+                if huella_archivo(ruta_tmp) != sha: raise ValueError('El archivo cambió durante la copia.')
+                os.replace(ruta_tmp, destino)
+            finally:
+                ruta_tmp.unlink(missing_ok=True)
+        respaldo = {'estacionamiento': nombre, 'database': base, 'uid': 'manual',
+                    'buzon': '', 'archivo': str(destino), 'sha256': sha,
+                    'fecha': '', 'recepcion': None}
+        recibo = self.recibo_activacion(base)
+        if recibo and recibo.get('sha256') == sha:
+            self.registrar_importacion(nombre, 'manual', str(destino), fecha=recibo.get('fecha'))
+            self.registrar_evento(nombre, 'importacion', 'Ya importado; sin duplicar', respaldo)
+            return respaldo
+        try:
+            temporal = 'panel_stage_' + base
+            preparado = self.obtener_ultima_preparacion(nombre)
+            if not (preparado and str(preparado['uid']) == 'manual' and preparado['archivo'] == str(destino) and self._temporal_tiene_tablas(base)):
+                self.restaurar_temporal(nombre, archivo_exacto=str(destino), sha256=sha)
+                self.registrar_preparacion(nombre, 'manual', str(destino), temporal)
+            self.activar_preparacion(nombre, 'manual', str(destino), sha)
+            self.registrar_evento(nombre, 'importacion', 'Importado y activado', respaldo)
+            return respaldo
+        except Exception as exc:
+            self.registrar_causa_error(nombre, 'importacion', exc)
+            self.registrar_evento(nombre, 'importacion', 'Error de importación; revisar temporal o auxiliar', respaldo)
             raise
 
     def ejecutar_todos(self, importar=False):
