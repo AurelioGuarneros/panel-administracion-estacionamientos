@@ -103,6 +103,12 @@ def continuar():
     assert perfil['imap']['password'] == 'solo-prueba-ficticia'
     servicio = abrir(perfil)
     consultar(BASE, 1)
+    with conectar('root') as con, con.cursor() as c:
+        c.execute('SELECT TABLE_SCHEMA,TABLE_NAME,REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME '
+                  'FROM information_schema.KEY_COLUMN_USAGE WHERE REFERENCED_TABLE_SCHEMA IS NOT NULL')
+        print('Relaciones ficticias tras reiniciar:', c.fetchall())
+        c.execute('SHOW CREATE TABLE db_prueba_uno.MovsUsuarios')
+        print(c.fetchone())
     for n in (2, 3, 4):
         importar(servicio, 0, n)
     for defecto, causa in [('antiguo', 'anterior'), ('incompleto', 'válido'), ('duplicado', 1062)]:

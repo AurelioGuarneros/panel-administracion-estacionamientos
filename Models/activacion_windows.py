@@ -80,10 +80,10 @@ def aislar_abandonada(temporal):
         if not filas or any(t.casefold() not in permitidas or tipo != 'BASE TABLE' or motor != 'InnoDB'
                             for t, tipo, motor in filas):
             raise RuntimeError('Temporal con objetos desconocidos. Se conserva intacta.')
-        c.execute('SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE '
-                  'WHERE REFERENCED_TABLE_SCHEMA IS NOT NULL AND '
-                  '((TABLE_SCHEMA=%s) <> (REFERENCED_TABLE_SCHEMA=%s))', (temporal, temporal))
-        if c.fetchone()[0]:
+        c.execute('SELECT TABLE_SCHEMA, REFERENCED_TABLE_SCHEMA FROM information_schema.KEY_COLUMN_USAGE '
+                  'WHERE REFERENCED_TABLE_SCHEMA IS NOT NULL')
+        clave = temporal.casefold()
+        if any((origen.casefold() == clave) != (ref.casefold() == clave) for origen, ref in c.fetchall()):
             raise RuntimeError('Temporal con referencias externas. Se conserva intacta.')
         destino = 'panel_revision_' + uuid4().hex
         c.execute(f'CREATE DATABASE `{destino}`')
