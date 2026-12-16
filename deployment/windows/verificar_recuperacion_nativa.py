@@ -139,6 +139,21 @@ def continuar():
     importar(servicio, 1, 1)
     importar(servicio, 0, 6)
     importar(servicio, 1, 2)
+    # Interrumpir la carga después de que MariaDB haya confirmado el primer DDL.
+    ejecutar = pymysql.cursors.Cursor.execute
+    def interrumpir(cursor, sql, *args, **kwargs):
+        resultado = ejecutar(cursor, sql, *args, **kwargs)
+        if isinstance(sql, str) and sql.startswith('CREATE TABLE `Cortes`'):
+            raise InterruptedError('interrupción de prueba')
+        return resultado
+    with patch.object(pymysql.cursors.Cursor, 'execute', interrumpir):
+        try:
+            importar(servicio, 0, 7)
+        except InterruptedError:
+            pass
+        else:
+            raise AssertionError('No se interrumpió la restauración')
+    consultar(BASE, 6)
     assert len(list((directorio() / 'resguardos').glob('*.sql'))) == 5
     log = (datos_usuario() / 'logs/recuperacion.log').read_text(encoding='utf-8')
     assert 'MariaDB=1062' in log and 'aislada=' in log and 'solo-prueba-ficticia' not in log

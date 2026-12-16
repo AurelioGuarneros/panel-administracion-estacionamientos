@@ -103,6 +103,9 @@ def preparar_version(perfil, base, notificar):
         c.execute('GRANT CREATE,DROP,INSERT,SELECT,REFERENCES,ALTER,INDEX ' + cuenta)
         try:
             yield temporal
+        except Exception as exc:
+            exc.temporal_panel = temporal
+            raise
         finally:
             c.execute('REVOKE ALL PRIVILEGES ' + cuenta.replace(' TO ', ' FROM '))
 
@@ -147,4 +150,9 @@ def activar(perfil, base, huella, temporal):
                 raise RuntimeError('La verificación posterior no coincide.')
         guardar_privado(directorio() / (base + '.vigente'),
                         {'esquema': temporal, 'anterior': actual, 'sha256': huella})
-        pendiente.unlink(missing_ok=True)
+        # Si el proceso termina aquí, la siguiente preparación reconoce el
+        # marcador coincidente como ya publicado y lo sustituye.
+        try:
+            pendiente.unlink(missing_ok=True)
+        except OSError:
+            pass

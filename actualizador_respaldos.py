@@ -613,21 +613,31 @@ class ActualizadorRespaldos:
 
     def _actualizar_estacion(self, nombre):
         respaldo = self.descargar_respaldo(nombre)
+        return self._importar_validado(nombre, respaldo)
+
+    def _importar_validado(self, nombre, respaldo):
         base = respaldo['database']
-        recibo = self.recibo_activacion(base)
-        if recibo and recibo.get('sha256') == respaldo['sha256']:
-            # Reconcilia un cierre entre la activación y el registro SQLite sin reimportar.
-            self.registrar_importacion(nombre,respaldo['uid'],respaldo['archivo'],fecha=recibo.get('fecha'))
-            self.registrar_evento(nombre,'importacion','Ya importado; sin duplicar',respaldo)
-            return respaldo
+        nativo = self.perfil.get('_mariadb_windows')
+        temporal = 'panel_stage_' + base
+        recibo = None
         try:
-            temporal = 'panel_stage_'+base
-            preparado = self.obtener_ultima_preparacion(nombre)
-            if self.perfil.get('_mariadb_windows') or not (preparado and str(preparado['uid']) == respaldo['uid'] and preparado['archivo'] == respaldo['archivo'] and self._temporal_tiene_tablas(base)):
-                resultado = self.restaurar_temporal(nombre,archivo_exacto=respaldo['archivo'],sha256=respaldo['sha256'])
-                if self.perfil.get('_mariadb_windows'):
+            recibo = self.recibo_activacion(base)
+            coincidente = recibo and recibo.get('sha256') == respaldo['sha256']
+            if coincidente and nativo:
+                # Migrar una sola vez las bases creadas por RENAME, incluso con el mismo ZIP.
+                from Models.mariadb_windows import vigente
+                coincidente = vigente(base) != base
+            if coincidente:
+                self.registrar_importacion(nombre, respaldo['uid'], respaldo['archivo'], fecha=recibo.get('fecha'))
+                self.registrar_evento(nombre, 'importacion', 'Ya importado; sin duplicar', respaldo)
+                return respaldo
+            preparado = None if nativo else self.obtener_ultima_preparacion(nombre)
+            if not (preparado and str(preparado['uid']) == respaldo['uid']
+                    and preparado['archivo'] == respaldo['archivo'] and self._temporal_tiene_tablas(base)):
+                resultado = self.restaurar_temporal(nombre, archivo_exacto=respaldo['archivo'], sha256=respaldo['sha256'])
+                if nativo:
                     temporal = resultado['base_temporal']
-                self.registrar_preparacion(nombre,respaldo['uid'],respaldo['archivo'],temporal)
+                self.registrar_preparacion(nombre, respaldo['uid'], respaldo['archivo'], temporal)
             self.activar_preparacion(nombre,respaldo['uid'],respaldo['archivo'],respaldo['sha256'])
             if self.perfil.get('_mariadb_windows'):
                 self.registrar_causa_error(nombre, f'temporal={temporal} resultado=activada vigente=verificada', None)
@@ -642,6 +652,7 @@ class ActualizadorRespaldos:
                               else 'recibo_cambiado_verificar')
                 except Exception:
                     estado = 'no_comprobada'
+                temporal = getattr(exc, 'temporal_panel', temporal)
                 fase += f' temporal={temporal} resultado=fallo vigente={estado}'
             self.registrar_causa_error(nombre, fase, exc)
             self.registrar_evento(nombre,'importacion','Error de importación; revisar temporal o auxiliar',respaldo)
@@ -686,37 +697,7 @@ class ActualizadorRespaldos:
         respaldo = {'estacionamiento': nombre, 'database': base, 'uid': 'manual',
                     'buzon': '', 'archivo': str(destino), 'sha256': sha,
                     'fecha': '', 'recepcion': None}
-        recibo = self.recibo_activacion(base)
-        if recibo and recibo.get('sha256') == sha:
-            self.registrar_importacion(nombre, 'manual', str(destino), fecha=recibo.get('fecha'))
-            self.registrar_evento(nombre, 'importacion', 'Ya importado; sin duplicar', respaldo)
-            return respaldo
-        try:
-            temporal = 'panel_stage_' + base
-            preparado = self.obtener_ultima_preparacion(nombre)
-            if self.perfil.get('_mariadb_windows') or not (preparado and str(preparado['uid']) == 'manual' and preparado['archivo'] == str(destino) and self._temporal_tiene_tablas(base)):
-                resultado = self.restaurar_temporal(nombre, archivo_exacto=str(destino), sha256=sha)
-                if self.perfil.get('_mariadb_windows'):
-                    temporal = resultado['base_temporal']
-                self.registrar_preparacion(nombre, 'manual', str(destino), temporal)
-            self.activar_preparacion(nombre, 'manual', str(destino), sha)
-            if self.perfil.get('_mariadb_windows'):
-                self.registrar_causa_error(nombre, f'temporal={temporal} resultado=activada vigente=verificada', None)
-            self.registrar_evento(nombre, 'importacion', 'Importado y activado', respaldo)
-            return respaldo
-        except Exception as exc:
-            fase = 'importacion'
-            if self.perfil.get('_mariadb_windows'):
-                try:
-                    actual = self.recibo_activacion(base)
-                    estado = ('sin_recibo' if not actual else 'anterior_conservada' if actual == recibo
-                              else 'recibo_cambiado_verificar')
-                except Exception:
-                    estado = 'no_comprobada'
-                fase += f' temporal={temporal} resultado=fallo vigente={estado}'
-            self.registrar_causa_error(nombre, fase, exc)
-            self.registrar_evento(nombre, 'importacion', 'Error de importación; revisar temporal o auxiliar', respaldo)
-            raise
+        return self._importar_validado(nombre, respaldo)
 
     def ejecutar_todos(self, importar=False):
         resultado = []
