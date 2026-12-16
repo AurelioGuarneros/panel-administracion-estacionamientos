@@ -40,7 +40,22 @@ def preparar():
     assert origen.read_bytes() == originales
     assert b'solo-prueba-ficticia' not in ruta().read_bytes()
     servicio = abrir(perfil)
-    importar(servicio, 0, 1)
+    # Reproducir el RENAME entre esquemas de la 2026.12.15.5 en datos ficticios.
+    from Models.sql_respaldo import sql_validado, TABLAS
+    with ZipFile(BytesIO(respaldo(1))) as z:
+        sql = z.read(z.namelist()[0]).decode().replace(PLANTILLA, BASE)
+    archivo = datos_usuario() / 'muestra.zip'
+    archivo.write_bytes(zip_ficticio(sql))
+    with conectar('root') as con, con.cursor() as c:
+        c.execute(f'CREATE DATABASE panel_stage_{BASE}')
+        c.execute(f'USE panel_stage_{BASE}')
+        for sentencia in sql_validado(archivo, BASE):
+            c.execute(sentencia)
+        c.execute('CREATE TABLE _panel_respaldo (sha256 CHAR(64), activado TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB')
+        c.execute("INSERT INTO _panel_respaldo VALUES (REPEAT('0',64),DEFAULT)")
+        c.execute(f'CREATE DATABASE {BASE}')
+        c.execute('RENAME TABLE ' + ', '.join(
+            f'panel_stage_{BASE}.`{t}` TO {BASE}.`{t}`' for t in (TABLAS - {'Cambios'}) | {'_panel_respaldo'}))
     # Interrupción tras DDL confirmado. La sesión libera el bloqueo, las tablas persisten.
     with conectar('importador') as con, con.cursor() as c:
         bloquear(c)
@@ -135,4 +150,16 @@ if __name__ == '__main__':
     import Models.mariadb_windows as motor
     instalado = Path(sys.argv[1])
     motor.recursos = lambda: instalado / '_internal'
-    preparar() if sys.argv[2] == "inicial" else continuar()
+    if sys.argv[2] == 'inicial':
+        preparar()
+    elif sys.argv[2] == 'continuar':
+        continuar()
+    else:
+        from Models.activacion_windows import inspeccionar
+        from Models.mariadb_windows import vigente
+        for base, filas in ((BASE, 6), (OTRA, 2)):
+            consultar(base, filas)
+            with conectar('root') as con, con.cursor() as c:
+                inspeccionar(con, c, vigente(base))
+        importar(abrir(leer()), 0, 7)
+        print('OK: relaciones internas y nueva importación tras segundo reinicio')

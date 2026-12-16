@@ -57,6 +57,8 @@ ComprobarDatos
 
 python deployment/windows/verificar_recuperacion_nativa.py "$app" continuar
 if ($LASTEXITCODE -ne 0) { throw 'Fallaron actualizaciones consecutivas' }
+python deployment/windows/verificar_recuperacion_nativa.py "$app" reinicio
+if ($LASTEXITCODE -ne 0) { throw 'Falló la validación tras reiniciar' }
 $informeNativo = Join-Path (Get-Location) 'dist/instaladores/prueba-base-reinstalada.json'
 try {
     $env:PATH = "$env:SystemRoot/system32;$env:SystemRoot"
@@ -66,5 +68,5 @@ try {
     if (Test-Path $log) { Get-Content $log | Write-Host }
     throw
 } finally { $env:PATH = $pathOriginal }
-if ((Get-Content $informeNativo -Raw | ConvertFrom-Json).filas -ne 6) { throw 'Los datos reinstalados no coinciden' }
+if ((Get-Content $informeNativo -Raw | ConvertFrom-Json).filas -ne 7) { throw 'Los datos reinstalados no coinciden' }
 'OK: perfil DPAPI, dos estaciones y seis fechas desde correo ficticio, importación, consulta, deduplicación y persistencia tras reinstalar.' | Set-Content dist/instaladores/recuperacion-nativa.txt

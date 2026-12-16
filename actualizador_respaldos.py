@@ -537,13 +537,14 @@ class ActualizadorRespaldos:
         calculada = huella_archivo(archivo)
         if sha256 and calculada != sha256: raise ValueError('El ZIP cambió después de su descarga.')
         sha256 = sha256 or calculada
-        if not preparado or str(preparado['uid']) != str(uid) or preparado['base_temporal'] != 'panel_stage_'+base:
+        if not preparado or str(preparado['uid']) != str(uid) or (
+                not self.perfil.get('_mariadb_windows') and preparado['base_temporal'] != 'panel_stage_'+base):
             raise RuntimeError('No existe preparación validada para ese respaldo.')
         comando = ('/usr/bin/sudo', '-n', '/usr/local/sbin/panel-activar-seguro', base, sha256)
         try:
             if self.perfil.get('_mariadb_windows'):
                 from Models.activacion_windows import activar
-                activar(self.perfil, base, sha256)
+                activar(self.perfil, base, sha256, preparado['base_temporal'])
             elif '_distribucion_wsl' in self.perfil:
                 from Models.transporte_wsl import ejecutar_wsl
                 ejecutar_wsl(self.perfil['_distribucion_wsl'], *comando, timeout=600)
@@ -574,21 +575,20 @@ class ActualizadorRespaldos:
         calculada = huella_archivo(archivo)
         if sha256 and sha256 != calculada: raise ValueError('El ZIP cambió después de su descarga.')
         for _ in sql_validado(archivo,base): pass
-        conexion = conectar_local(perfil,'importador',autocommit=True)
-        try:
+        reserva = contextlib.nullcontext(temporal)
+        if perfil.get('_mariadb_windows'):
+            from Models.activacion_windows import preparar_version
+            reserva = preparar_version(perfil, base, lambda fase: self.registrar_causa_error(nombre, fase, None))
+        with reserva as temporal, contextlib.closing(conectar_local(perfil,'importador',autocommit=True)) as conexion:
             with conexion.cursor() as cursor:
-                # Comparte la exclusión de la temporal entre el cliente Linux y el de Windows.
-                cursor.execute('SELECT GET_LOCK(SHA2(%s, 224), 0)', ('panel:restaurar:' + temporal,))
-                if cursor.fetchone() != (1,):
-                    raise RuntimeError('Otra importación está preparando esta base.')
-                cursor.execute(f'CREATE DATABASE IF NOT EXISTS `{temporal}`')
-                cursor.execute('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s',(temporal,))
-                if cursor.fetchone()[0]:
-                    if not perfil.get('_mariadb_windows'):
+                if not perfil.get('_mariadb_windows'):
+                    cursor.execute('SELECT GET_LOCK(SHA2(%s, 224), 0)', ('panel:restaurar:' + temporal,))
+                    if cursor.fetchone() != (1,):
+                        raise RuntimeError('Otra importación está preparando esta base.')
+                    cursor.execute(f'CREATE DATABASE IF NOT EXISTS `{temporal}`')
+                    cursor.execute('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s',(temporal,))
+                    if cursor.fetchone()[0]:
                         raise RuntimeError('Temporal ocupada: se conserva para revisión.')
-                    from Models.activacion_windows import aislar_abandonada
-                    destino = aislar_abandonada(temporal)
-                    self.registrar_causa_error(nombre, f'aislada={destino} temporal={temporal} vigente=intacta', None)
                 cursor.execute(f'USE `{temporal}`')
                 cursor.execute('SET SESSION sql_mode=%s',('NO_AUTO_VALUE_ON_ZERO',))
                 cursor.execute('SET SESSION foreign_key_checks=0')
@@ -604,8 +604,6 @@ class ActualizadorRespaldos:
                     cursor.execute('CREATE TABLE `_panel_respaldo` (sha256 CHAR(64) NOT NULL, '
                                    'activado TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)) ENGINE=InnoDB')
                     cursor.execute('INSERT INTO `_panel_respaldo` VALUES (%s,DEFAULT)', (calculada,))
-        finally:
-            conexion.close()
         return {'estacionamiento':nombre,'base_temporal':temporal,'archivo':str(archivo),'estado':'Restauración temporal correcta'}
 
     def actualizar_estacion(self, nombre):
@@ -626,7 +624,9 @@ class ActualizadorRespaldos:
             temporal = 'panel_stage_'+base
             preparado = self.obtener_ultima_preparacion(nombre)
             if self.perfil.get('_mariadb_windows') or not (preparado and str(preparado['uid']) == respaldo['uid'] and preparado['archivo'] == respaldo['archivo'] and self._temporal_tiene_tablas(base)):
-                self.restaurar_temporal(nombre,archivo_exacto=respaldo['archivo'],sha256=respaldo['sha256'])
+                resultado = self.restaurar_temporal(nombre,archivo_exacto=respaldo['archivo'],sha256=respaldo['sha256'])
+                if self.perfil.get('_mariadb_windows'):
+                    temporal = resultado['base_temporal']
                 self.registrar_preparacion(nombre,respaldo['uid'],respaldo['archivo'],temporal)
             self.activar_preparacion(nombre,respaldo['uid'],respaldo['archivo'],respaldo['sha256'])
             if self.perfil.get('_mariadb_windows'):
@@ -695,9 +695,13 @@ class ActualizadorRespaldos:
             temporal = 'panel_stage_' + base
             preparado = self.obtener_ultima_preparacion(nombre)
             if self.perfil.get('_mariadb_windows') or not (preparado and str(preparado['uid']) == 'manual' and preparado['archivo'] == str(destino) and self._temporal_tiene_tablas(base)):
-                self.restaurar_temporal(nombre, archivo_exacto=str(destino), sha256=sha)
+                resultado = self.restaurar_temporal(nombre, archivo_exacto=str(destino), sha256=sha)
+                if self.perfil.get('_mariadb_windows'):
+                    temporal = resultado['base_temporal']
                 self.registrar_preparacion(nombre, 'manual', str(destino), temporal)
             self.activar_preparacion(nombre, 'manual', str(destino), sha)
+            if self.perfil.get('_mariadb_windows'):
+                self.registrar_causa_error(nombre, f'temporal={temporal} resultado=activada vigente=verificada', None)
             self.registrar_evento(nombre, 'importacion', 'Importado y activado', respaldo)
             return respaldo
         except Exception as exc:

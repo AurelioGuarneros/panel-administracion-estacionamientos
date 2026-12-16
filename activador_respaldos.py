@@ -143,7 +143,9 @@ def verificar_integridad(conexion, base, *, consulta=False, ignorar_mayusculas=F
                            f'(SELECT 1 FROM `{base}`.`{principal}` p WHERE {iguales})')
             huerfanos = cursor.fetchone()[0]
             if huerfanos:
-                excepcion = (base in ('panel_stage_db_ciudad_mendoza', 'db_ciudad_mendoza')
+                excepcion = ((base in ('panel_stage_db_ciudad_mendoza', 'db_ciudad_mendoza')
+                              or (ignorar_mayusculas and re.fullmatch(
+                                  r'panel_stage_db_ciudad_mendoza_[0-9a-f]{16}', base)))
                              and normalizar(tabla) == normalizar('MovsUsuarios')
                              and normalizar(principal) == normalizar('Usuarios')
                              and [(normalizar(a), normalizar(b)) for a, b in columnas]

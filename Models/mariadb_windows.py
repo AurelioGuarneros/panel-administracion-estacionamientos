@@ -183,7 +183,27 @@ def motor():
                 raise
 
 
+def validar_version(base, nombre):
+    if (not re.fullmatch(r'db_[A-Za-z0-9_]{1,32}', base) or
+            not re.fullmatch('panel_stage_' + base + '_[0-9a-f]{16}', nombre)):
+        raise ValueError('Versión de base inválida.')
+    return nombre
+
+
+def vigente(base):
+    if not re.fullmatch(r'db_[A-Za-z0-9_]{1,32}', base):
+        raise ValueError('Base no autorizada.')
+    ruta = directorio() / (base + '.vigente')
+    if not ruta.exists():
+        return base
+    return validar_version(base, leer_privado(ruta)['esquema'])
+
+
 def conectar(rol, **opciones):
+    if rol == 'lector' and opciones.get('database'):
+        base = opciones['database']
+        version = opciones.pop('version', None)
+        opciones['database'] = validar_version(base, version) if version else vigente(base)
     usuario = {'root': 'panel_activador', 'lector': 'panel_lector',
                'importador': 'panel_importador'}[rol]
     puerto, estado = motor()
