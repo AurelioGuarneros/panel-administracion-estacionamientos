@@ -1,4 +1,4 @@
-﻿#define AppVersion "2026.12.15.5"
+﻿#define AppVersion "2026.12.16.7"
 [Setup]
 AppId={{B90698E9-7720-4EA6-9852-154697F99858}
 AppName=Panel de Administración de Estacionamientos

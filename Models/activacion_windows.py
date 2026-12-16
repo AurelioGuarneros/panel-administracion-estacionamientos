@@ -68,6 +68,29 @@ def renombrar(cursor, pasos):
         for origen, destino, tablas in pasos for tabla in sorted(tablas)))
 
 
+def aislar_abandonada(temporal):
+    """El importador mantiene GET_LOCK y el Panel mantiene actualizacion.lock."""
+    if not re.fullmatch(r'panel_stage_db_[A-Za-z0-9_]{1,32}', temporal):
+        raise ValueError('Temporal no autorizada.')
+    with bloqueo(directorio() / 'activacion.lock'), conectar('root') as con, con.cursor() as c:
+        c.execute('SELECT TABLE_NAME,TABLE_TYPE,ENGINE FROM information_schema.TABLES '
+                  'WHERE TABLE_SCHEMA=%s', (temporal,))
+        filas = c.fetchall()
+        permitidas = {t.casefold() for t in TABLAS | {MARCA}}
+        if not filas or any(t.casefold() not in permitidas or tipo != 'BASE TABLE' or motor != 'InnoDB'
+                            for t, tipo, motor in filas):
+            raise RuntimeError('Temporal con objetos desconocidos. Se conserva intacta.')
+        c.execute('SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE '
+                  'WHERE REFERENCED_TABLE_SCHEMA IS NOT NULL AND '
+                  '((TABLE_SCHEMA=%s) <> (REFERENCED_TABLE_SCHEMA=%s))', (temporal, temporal))
+        if c.fetchone()[0]:
+            raise RuntimeError('Temporal con referencias externas. Se conserva intacta.')
+        destino = 'panel_revision_' + uuid4().hex
+        c.execute(f'CREATE DATABASE `{destino}`')
+        renombrar(c, [(temporal, destino, {t for t, _, _ in filas})])
+        return destino
+
+
 def activar(perfil, base, huella):
     if not re.fullmatch(r'db_[A-Za-z0-9_]{1,32}', base) or not re.fullmatch(r'[0-9a-f]{64}', huella):
         raise ValueError('Base o huella inválida.')
@@ -84,6 +107,9 @@ def activar(perfil, base, huella):
             if c.fetchone() == (huella,):
                 inspeccionar(conexion, c, base, consulta=True)
                 return
+        c.execute('SELECT GET_LOCK(SHA2(%s, 224), 0)', ('panel:restaurar:' + temporal,))
+        if c.fetchone() != (1,):
+            raise RuntimeError('Otra importación está preparando esta base.')
         preparado, nuevas = inspeccionar(conexion, c, temporal)
         c.execute('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s', (base,))
         previas = set()
@@ -100,24 +126,16 @@ def activar(perfil, base, huella):
             c.execute(f'CREATE DATABASE `{anterior}`')
         else:
             c.execute(f'CREATE DATABASE IF NOT EXISTS `{base}`')
-        if MARCA in nuevas:
-            c.execute(f'SELECT sha256 FROM `{temporal}`.`{MARCA}`')
-            if c.fetchall() != ((huella,),):
-                raise RuntimeError('La huella de la base preparada no coincide.')
-            c.execute(f'DROP TABLE `{temporal}`.`{MARCA}`')
-        c.execute(f'CREATE TABLE `{temporal}`.`{MARCA}` (sha256 CHAR(64) NOT NULL, '
-                  'activado TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)) ENGINE=InnoDB')
-        c.execute(f'INSERT INTO `{temporal}`.`{MARCA}` VALUES (%s,DEFAULT)', (huella,))
-        nuevas.add(MARCA)
-        try:
-            renombrar(c, [(base, anterior, previas), (temporal, base, nuevas)])
-        except Exception:
-            c.execute(f'DROP TABLE `{temporal}`.`{MARCA}`')
-            raise
+        if MARCA not in nuevas:
+            raise RuntimeError('Temporal sin validación SHA-256.')
+        c.execute(f'SELECT sha256 FROM `{temporal}`.`{MARCA}`')
+        if c.fetchall() != ((huella,),):
+            raise RuntimeError('La huella de la base preparada no coincide.')
+        renombrar(c, [(base, anterior, previas), (temporal, base, nuevas)])
         try:
             if inspeccionar(conexion, c, base, consulta=True)[0] != preparado:
                 raise RuntimeError('La verificación posterior no coincide.')
         except Exception:
             renombrar(c, [(base, temporal, nuevas), (anterior, base, previas)])
-            c.execute(f'DROP TABLE `{temporal}`.`{MARCA}`')
+            # Mantener el recibo en la temporal revertida para diagnóstico.
             raise

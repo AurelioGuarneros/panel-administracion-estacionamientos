@@ -125,9 +125,9 @@ class Tools:
             print(f'El archivo "{json_path}" no se pudo abrir.')
             return None
 
-    def convert_excel_to_pdf(self, excel_file: str) -> None:
+    def convert_excel_to_pdf(self, excel_file: str) -> bool | None:
         """
-        Convierte un archivo de Excel a PDF.
+        Convierte un archivo de Excel a PDF. Devuelve False si solo se guardó el Excel.
 
         :param excel_file (str): Ruta al archivo de Excel que se desea convertir.
 
@@ -138,20 +138,42 @@ class Tools:
         pdf_file = f'{excel_file[:-5]}.pdf'
         # Detecta el sistema operativo
         if platform.system() == "Windows":
-            # Importa el módulo win32com.client para trabajar con Excel en Windows
-            import win32com.client
-            # Crea una instancia de Excel
-            excel = win32com.client.Dispatch("Excel.Application")
-            # Hace que Excel no sea visible para el usuario
-            excel.Visible = False
-            # Abre el archivo de Excel
-            workbook = excel.Workbooks.Open(os.path.abspath(excel_file))
-            # Exporta el archivo a PDF
-            workbook.ExportAsFixedFormat(0, os.path.abspath(pdf_file))
-            # Cierra el archivo sin guardar cambios
-            workbook.Close(False)
-            # Cierra Excel
-            excel.Quit()
+            from contextlib import ExitStack
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+            from tkinter import messagebox
+            try:
+                import pythoncom
+                import win32com.client
+                with TemporaryDirectory(dir=Path(excel_file).resolve().parent) as tmp:
+                    pdf = Path(tmp) / 'reporte.pdf'
+                    with ExitStack() as cierre:
+                        pythoncom.CoInitialize()
+                        cierre.callback(pythoncom.CoUninitialize)
+                        excel = win32com.client.DispatchEx("Excel.Application")
+                        cierre.callback(excel.Quit)
+                        excel.Visible = False
+                        excel.DisplayAlerts = False
+                        libro = excel.Workbooks.Open(os.path.abspath(excel_file), UpdateLinks=0, ReadOnly=True)
+                        cierre.callback(libro.Close, False)
+                        libro.ExportAsFixedFormat(0, str(pdf))
+                    with pdf.open('rb') as entrada:
+                        if entrada.read(5) != b'%PDF-':
+                            raise ValueError('PDF inválido.')
+                    pdf.replace(pdf_file)
+            except Exception as error:
+                codigo = getattr(error, 'hresult', None)
+                try:
+                    from Tools.pdf_linux import convertir
+                    office = next(r for k in ('ProgramFiles', 'ProgramFiles(x86)') if os.getenv(k)
+                                  if (r := Path(os.environ[k]) / 'LibreOffice/program/soffice.com').is_file())
+                    convertir(excel_file, str(office))
+                except Exception:
+                    detalle = f' (COM {codigo})' if isinstance(codigo, int) else ''
+                    messagebox.showwarning('Reporte guardado en Excel',
+                        f'No se pudo generar el PDF{detalle}. Se conservó el Excel en {excel_file}. '
+                        'Puede abrirlo y exportarlo a PDF desde Excel o LibreOffice.')
+                    return False
 
         elif platform.system() == "Linux":
             from Tools.pdf_linux import convertir

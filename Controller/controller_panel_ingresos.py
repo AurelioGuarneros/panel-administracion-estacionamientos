@@ -452,7 +452,8 @@ class Controller_Panel_Ingresos:
             workbook.close()
             os.chmod(ruta_archivo, 0o777)
 
-            self.tools_instance.convert_excel_to_pdf(ruta_archivo)
+            if self.tools_instance.convert_excel_to_pdf(ruta_archivo) is False:
+                return
             messagebox.showinfo('Mensaje', 'El reporte fue generado con exito')
 
         # Manejo de errores

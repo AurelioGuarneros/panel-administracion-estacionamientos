@@ -72,6 +72,18 @@ class RecuperacionTests(unittest.TestCase):
         conexion.uid.side_effect = uid
         return conexion
 
+    def test_reintenta_conexion_sin_repetir_importacion(self):
+        correo = self.correo({2: ('origen@example.invalid', zip_ficticio())})
+        with patch('actualizador_respaldos.time.sleep') as pausa, patch.object(
+                self.servicio, '_correo', side_effect=[ConnectionResetError(), TimeoutError(), correo]):
+            self.assertEqual(self.servicio.descargar_respaldo('PV ficticio')['uid'], '2')
+            self.assertEqual(pausa.call_count, 2)
+        with patch('actualizador_respaldos.time.sleep'), patch.object(
+                self.servicio, '_correo', side_effect=ConnectionResetError()) as conectar:
+            with self.assertRaises(ConnectionResetError):
+                self.servicio.descargar_respaldo('PV ficticio')
+            self.assertEqual(conectar.call_count, 3)
+
     def test_zip_mas_reciente_valido_conserva_correo_y_mayusculas(self):
         conexion = self.correo({1:('origen@example.invalid',zip_ficticio()),
                                 2:('impostor@example.invalid',zip_ficticio()),

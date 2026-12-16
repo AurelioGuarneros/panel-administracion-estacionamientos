@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   windows:
     if: github.ref == 'refs/heads/version-funcional-jorge-raspberry' && !contains(github.event.head_commit.message || '', '[diagnostico-windows]')
@@ -29,7 +30,15 @@ jobs:
         run: ./deployment/windows/compilar.ps1
       - name: Verificar ejecutable e instalación
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./deployment/windows/verificar_instalador.ps1
+      - name: Validar PDF sin Excel con LibreOffice solo en el runner
+        shell: pwsh
+        run: |
+          choco install libreoffice-fresh -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'No se instaló LibreOffice de prueba' }
+          python deployment/windows/verificar_pdf.py
       - name: Publicar instalador y verificaciones
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

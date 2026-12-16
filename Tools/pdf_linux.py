@@ -28,7 +28,7 @@ def fijar_logo(xml):
         return doc.toxml(encoding='utf-8')
 
 
-def convertir(archivo):
+def convertir(archivo, ejecutable='libreoffice'):
     ruta = Path(archivo).resolve()
     with tempfile.TemporaryDirectory() as tmp:
         copia = Path(tmp) / ruta.name
@@ -44,6 +44,13 @@ def convertir(archivo):
             entorno['LD_LIBRARY_PATH'] = entorno['LD_LIBRARY_PATH_ORIG']
         elif hasattr(sys, '_MEIPASS'):
             entorno.pop('LD_LIBRARY_PATH', None)
-        subprocess.run(['libreoffice', '-env:UserInstallation=' + (Path(tmp) / 'perfil').as_uri(),
-                        '--headless', '--convert-to', 'pdf', str(copia), '--outdir', str(ruta.parent)],
-                       env=entorno, check=True, timeout=120)
+        subprocess.run([ejecutable, '-env:UserInstallation=' + (Path(tmp) / 'perfil').as_uri(),
+                        '--headless', '--convert-to', 'pdf', str(copia), '--outdir', tmp],
+                       env=entorno, check=True, timeout=120,
+                       creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+        pdf = copia.with_suffix('.pdf')
+        with pdf.open('rb') as entrada:
+            if entrada.read(5) != b'%PDF-':
+                raise ValueError('PDF inválido.')
+        import shutil
+        shutil.move(str(pdf), str(ruta.with_suffix('.pdf')))

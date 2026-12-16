@@ -670,7 +670,8 @@ class Controller_Panel_Boletos_Ingresos:
             os.chmod(ruta_archivo, 0o777)
 
             if convert_to_pdf:
-                self.tools_instance.convert_excel_to_pdf(ruta_archivo)
+                if self.tools_instance.convert_excel_to_pdf(ruta_archivo) is False:
+                    return
 
             if convert_to_pdf == False:
                 messagebox.showwarning("Alerta", "El reporte de boletos era demasiado grande para generarlo en PDF, por lo que solo se generó en Excel")
@@ -907,7 +908,8 @@ class Controller_Panel_Boletos_Ingresos:
             workbook.close()
             os.chmod(ruta_archivo, 0o777)
 
-            self.tools_instance.convert_excel_to_pdf(ruta_archivo)
+            if self.tools_instance.convert_excel_to_pdf(ruta_archivo) is False:
+                return
             messagebox.showinfo('Mensaje', 'El reporte de ingresos fue generado con exito')
 
         # Manejo de errores

@@ -387,9 +387,31 @@ class ActualizadorRespaldos:
         """
         try:
             from datetime import datetime, timezone
+            import traceback
+            import pymysql
             mensaje = ''
-            if isinstance(exc, ValueError) or (isinstance(exc, RuntimeError) and str(exc) in self._CAUSAS_SEGURAS):
-                mensaje = str(exc)[:300]
+            if exc is not None:
+                origen = None
+                for marco, linea in traceback.walk_tb(exc.__traceback__):
+                    if marco.f_globals.get('__name__') in {__name__, 'Models.activacion_windows',
+                            'activador_respaldos', 'Models.sql_respaldo', 'Models.mariadb_windows'}:
+                        origen = marco.f_code
+                        etapa = f'{origen.co_name}:{linea}'
+                if origen:
+                    fase += f' etapa={etapa}'
+                if isinstance(exc, pymysql.MySQLError) and exc.args and isinstance(exc.args[0], int):
+                    codigo = exc.args[0]
+                    causa = {1062:'clave duplicada', 1142:'permiso denegado', 1205:'espera agotada',
+                             1114:'tabla llena', 2006:'servidor desconectado', 2013:'conexión perdida',
+                             1054:'columna desconocida', 1005:'falló creación de tabla'}.get(codigo, 'error SQL')
+                    mensaje = f'MariaDB={codigo} {causa}'
+                elif isinstance(exc, (ValueError, RuntimeError)) and origen:
+                    # Los literales del bytecode siguen disponibles dentro del EXE sin fuentes.
+                    if str(exc) in origen.co_consts or str(exc) in self._CAUSAS_SEGURAS:
+                        mensaje = str(exc)
+                    elif str(exc).startswith(('Faltan tablas obligatorias:', 'Faltan relaciones:',
+                                              'Relación no encontrada:', 'Tablas que no utilizan InnoDB:')):
+                        mensaje = str(exc).split(':')[0]
             carpeta = self.directorio / 'logs'
             import sys
             if sys.platform == 'win32' and getattr(sys, 'frozen', False):
@@ -403,11 +425,20 @@ class ActualizadorRespaldos:
                 archivo.replace(carpeta / 'recuperacion-anteriores.log')
             with archivo.open('a', encoding='utf-8') as salida:
                 salida.write(f"{datetime.now(timezone.utc).isoformat()} {nombre} {fase} "
-                             f"{type(exc).__name__} {mensaje}\n")
+                             f"{type(exc).__name__ if exc is not None else 'OK'} {mensaje}\n")
         except Exception:
             pass
 
     def descargar_respaldo(self, nombre):
+        for intento in range(3):
+            try:
+                return self._descargar_respaldo(nombre)
+            except (ConnectionError, TimeoutError, imaplib.IMAP4.abort, ssl.SSLEOFError):
+                if intento == 2:
+                    raise
+                time.sleep(2 ** intento)
+
+    def _descargar_respaldo(self, nombre):
         """Busca por UID descendente; valida remitente, CRC, estructura y SQL sin ejecutar."""
         from email.utils import parseaddr
         estaciones = {e['nombre']:e for e in self.listar_estacionamientos()}
@@ -521,6 +552,8 @@ class ActualizadorRespaldos:
                 if resultado.returncode:
                     raise subprocess.CalledProcessError(resultado.returncode, comando)
         except (OSError, subprocess.SubprocessError):
+            if self.perfil.get('_mariadb_windows'):
+                raise
             raise RuntimeError('El auxiliar rechazó la activación. Revisa la instalación o el resguardo local.') from None
         self.registrar_importacion(nombre,uid,archivo)
         return 'Base activada y verificada'
@@ -550,7 +583,12 @@ class ActualizadorRespaldos:
                     raise RuntimeError('Otra importación está preparando esta base.')
                 cursor.execute(f'CREATE DATABASE IF NOT EXISTS `{temporal}`')
                 cursor.execute('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s',(temporal,))
-                if cursor.fetchone()[0]: raise RuntimeError('Temporal ocupada: se conserva para revisión.')
+                if cursor.fetchone()[0]:
+                    if not perfil.get('_mariadb_windows'):
+                        raise RuntimeError('Temporal ocupada: se conserva para revisión.')
+                    from Models.activacion_windows import aislar_abandonada
+                    destino = aislar_abandonada(temporal)
+                    self.registrar_causa_error(nombre, f'aislada={destino} temporal={temporal} vigente=intacta', None)
                 cursor.execute(f'USE `{temporal}`')
                 cursor.execute('SET SESSION sql_mode=%s',('NO_AUTO_VALUE_ON_ZERO',))
                 cursor.execute('SET SESSION foreign_key_checks=0')
@@ -561,6 +599,11 @@ class ActualizadorRespaldos:
             else:
                 verificar_integridad(conexion,temporal)
             if huella_archivo(archivo) != calculada: raise ValueError('El ZIP cambió durante la restauración.')
+            if perfil.get('_mariadb_windows'):
+                with conexion.cursor() as cursor:
+                    cursor.execute('CREATE TABLE `_panel_respaldo` (sha256 CHAR(64) NOT NULL, '
+                                   'activado TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)) ENGINE=InnoDB')
+                    cursor.execute('INSERT INTO `_panel_respaldo` VALUES (%s,DEFAULT)', (calculada,))
         finally:
             conexion.close()
         return {'estacionamiento':nombre,'base_temporal':temporal,'archivo':str(archivo),'estado':'Restauración temporal correcta'}
@@ -582,14 +625,25 @@ class ActualizadorRespaldos:
         try:
             temporal = 'panel_stage_'+base
             preparado = self.obtener_ultima_preparacion(nombre)
-            if not (preparado and str(preparado['uid']) == respaldo['uid'] and preparado['archivo'] == respaldo['archivo'] and self._temporal_tiene_tablas(base)):
+            if self.perfil.get('_mariadb_windows') or not (preparado and str(preparado['uid']) == respaldo['uid'] and preparado['archivo'] == respaldo['archivo'] and self._temporal_tiene_tablas(base)):
                 self.restaurar_temporal(nombre,archivo_exacto=respaldo['archivo'],sha256=respaldo['sha256'])
                 self.registrar_preparacion(nombre,respaldo['uid'],respaldo['archivo'],temporal)
             self.activar_preparacion(nombre,respaldo['uid'],respaldo['archivo'],respaldo['sha256'])
+            if self.perfil.get('_mariadb_windows'):
+                self.registrar_causa_error(nombre, f'temporal={temporal} resultado=activada vigente=verificada', None)
             self.registrar_evento(nombre,'importacion','Importado y activado',respaldo)
             return respaldo
         except Exception as exc:
-            self.registrar_causa_error(nombre, 'importacion', exc)
+            fase = 'importacion'
+            if self.perfil.get('_mariadb_windows'):
+                try:
+                    actual = self.recibo_activacion(base)
+                    estado = ('sin_recibo' if not actual else 'anterior_conservada' if actual == recibo
+                              else 'recibo_cambiado_verificar')
+                except Exception:
+                    estado = 'no_comprobada'
+                fase += f' temporal={temporal} resultado=fallo vigente={estado}'
+            self.registrar_causa_error(nombre, fase, exc)
             self.registrar_evento(nombre,'importacion','Error de importación; revisar temporal o auxiliar',respaldo)
             raise
 
@@ -640,14 +694,23 @@ class ActualizadorRespaldos:
         try:
             temporal = 'panel_stage_' + base
             preparado = self.obtener_ultima_preparacion(nombre)
-            if not (preparado and str(preparado['uid']) == 'manual' and preparado['archivo'] == str(destino) and self._temporal_tiene_tablas(base)):
+            if self.perfil.get('_mariadb_windows') or not (preparado and str(preparado['uid']) == 'manual' and preparado['archivo'] == str(destino) and self._temporal_tiene_tablas(base)):
                 self.restaurar_temporal(nombre, archivo_exacto=str(destino), sha256=sha)
                 self.registrar_preparacion(nombre, 'manual', str(destino), temporal)
             self.activar_preparacion(nombre, 'manual', str(destino), sha)
             self.registrar_evento(nombre, 'importacion', 'Importado y activado', respaldo)
             return respaldo
         except Exception as exc:
-            self.registrar_causa_error(nombre, 'importacion', exc)
+            fase = 'importacion'
+            if self.perfil.get('_mariadb_windows'):
+                try:
+                    actual = self.recibo_activacion(base)
+                    estado = ('sin_recibo' if not actual else 'anterior_conservada' if actual == recibo
+                              else 'recibo_cambiado_verificar')
+                except Exception:
+                    estado = 'no_comprobada'
+                fase += f' temporal={temporal} resultado=fallo vigente={estado}'
+            self.registrar_causa_error(nombre, fase, exc)
             self.registrar_evento(nombre, 'importacion', 'Error de importación; revisar temporal o auxiliar', respaldo)
             raise
 

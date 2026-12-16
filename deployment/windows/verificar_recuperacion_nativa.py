@@ -7,7 +7,21 @@ RAIZ = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(RAIZ), str(RAIZ / 'tests'), str(RAIZ / 'deployment/linux')]
 
 from Models.mariadb_windows import directorio
-from prueba_recuperacion import BASE, CORREO, NOMBRE, probar
+from io import BytesIO
+from zipfile import ZipFile
+from unittest.mock import Mock, patch
+from actualizador_respaldos import ActualizadorRespaldos
+from Models.mariadb_windows import conectar
+from prueba_recuperacion import BASE as PLANTILLA, respaldo
+from test_recuperacion_respaldos import RecuperacionTests, zip_ficticio
+from Tools.configurar_recuperacion_windows import leer
+
+BASE = 'db_prueba_uno'
+OTRA = 'db_prueba_dos'
+NOMBRE = 'Prueba uno'
+CORREO = 'uno@example.invalid'
+ESTACIONES = [{'id': b, 'database': b, 'email': e, 'name_config': n}
+              for b, e, n in [(BASE, CORREO, NOMBRE), (OTRA, 'dos@example.invalid', 'Prueba dos')]]
 from test_recuperacion_respaldos import perfil_ficticio
 from Tools.configurar_recuperacion_windows import configurar, ruta
 from Tools.entorno_windows import datos_usuario
@@ -15,11 +29,9 @@ from Tools.entorno_windows import datos_usuario
 
 def preparar():
     catalogo = datos_usuario() / 'estado-prueba-catalogo.json'
-    catalogo.write_text(json.dumps({'settings': [
-        {'id': BASE, 'database': BASE, 'email': CORREO, 'name_config': NOMBRE}
-    ]}), encoding='utf-8')
+    catalogo.write_text(json.dumps({'settings': ESTACIONES}), encoding='utf-8')
     perfil_anterior = perfil_ficticio()
-    perfil_anterior['estaciones'] = [{'id': BASE, 'database': BASE, 'email': CORREO, 'name_config': NOMBRE}]
+    perfil_anterior['estaciones'] = ESTACIONES
     perfil_anterior['imap']['password'] = 'solo-prueba-ficticia'
     origen = datos_usuario() / 'prueba-perfil-origen.json'
     originales = json.dumps(perfil_anterior).encode()
@@ -27,10 +39,89 @@ def preparar():
     perfil = configurar(origen=origen, catalogo=catalogo)
     assert origen.read_bytes() == originales
     assert b'solo-prueba-ficticia' not in ruta().read_bytes()
-    probar(perfil, datos_usuario() / 'prueba-primer-respaldo', 1)
-    probar(perfil, datos_usuario() / 'prueba-segundo-respaldo', 2)
-    assert len(list((directorio() / 'resguardos').glob('*.sql'))) == 1
+    servicio = abrir(perfil)
+    importar(servicio, 0, 1)
+    # Interrupción tras DDL confirmado. La sesión libera el bloqueo, las tablas persisten.
+    with conectar('importador') as con, con.cursor() as c:
+        bloquear(c)
+        c.execute(f'CREATE TABLE panel_stage_{BASE}.Cortes (id int) ENGINE=InnoDB')
+        try:
+            importar(servicio, 0, 2)
+        except RuntimeError as exc:
+            assert 'Otra importación' in str(exc)
+        else:
+            raise AssertionError('Se invadió la preparación activa')
+        c.execute(f'SELECT COUNT(*) FROM panel_stage_{BASE}.Cortes')
+        assert c.fetchone() == (0,)
+    consultar(BASE, 1)
 
+
+def bloquear(c):
+    c.execute('SELECT GET_LOCK(SHA2(%s, 224), 0)', ('panel:restaurar:panel_stage_' + BASE,))
+    assert c.fetchone() == (1,)
+
+
+def abrir(perfil):
+    servicio = ActualizadorRespaldos.__new__(ActualizadorRespaldos)
+    servicio.configuracion = Mock(database_config_file=datos_usuario() / 'estado-prueba-catalogo.json')
+    servicio.perfil, servicio.directorio = perfil, datos_usuario()
+    servicio.archivo_estado = datos_usuario() / 'registro.sqlite3'
+    servicio.inicializar_registro()
+    return servicio
+
+
+def consultar(base, filas):
+    with conectar('lector', database=base) as con, con.cursor() as c:
+        c.execute('SELECT COUNT(*), DAY(MAX(Entrada)) FROM Entradas')
+        assert c.fetchone() == (filas, filas)
+
+
+def importar(servicio, indice, filas, defecto=''):
+    estacion = ESTACIONES[indice]
+    base = estacion['database']
+    with ZipFile(BytesIO(respaldo(filas))) as z:
+        sql = z.read(z.namelist()[0]).decode().replace(PLANTILLA, base)
+    sql = sql.replace('2026-11-01', f'2026-11-{filas:02d}')
+    if defecto == 'antiguo':
+        sql = sql.replace('2026-11-', '2026-10-')
+    if defecto == 'incompleto':
+        sql = sql.replace('CREATE TABLE `Cortes`', 'CREATE TABLE `Cambios`')
+    if defecto == 'duplicado':
+        sql += sql.splitlines()[-1]
+    correo = RecuperacionTests.correo(None, {filas: (estacion['email'], zip_ficticio(sql))})
+    with patch.object(servicio, '_correo', return_value=correo):
+        r = servicio.actualizar_estacion(estacion['name_config'])
+        assert servicio.recibo_activacion(base)['sha256'] == r['sha256']
+        assert servicio.actualizar_estacion(estacion['name_config'])['sha256'] == r['sha256']
+    consultar(base, filas)
+    print('Consulta y deduplicación correctas', base, filas)
+
+
+def continuar():
+    import pymysql
+    perfil = leer()
+    assert perfil['imap']['password'] == 'solo-prueba-ficticia'
+    servicio = abrir(perfil)
+    consultar(BASE, 1)
+    for n in (2, 3, 4):
+        importar(servicio, 0, n)
+    for defecto, causa in [('antiguo', 'anterior'), ('incompleto', 'válido'), ('duplicado', 1062)]:
+        recibo = servicio.recibo_activacion(BASE)
+        try:
+            importar(servicio, 0, 5, defecto)
+        except (RuntimeError, pymysql.IntegrityError) as exc:
+            assert (exc.args[0] == causa if isinstance(causa, int) else causa in str(exc))
+        else:
+            raise AssertionError(defecto)
+        consultar(BASE, 4)
+        assert servicio.recibo_activacion(BASE) == recibo
+    importar(servicio, 1, 1)
+    importar(servicio, 0, 6)
+    importar(servicio, 1, 2)
+    assert len(list((directorio() / 'resguardos').glob('*.sql'))) == 5
+    log = (datos_usuario() / 'logs/recuperacion.log').read_text(encoding='utf-8')
+    assert 'MariaDB=1062' in log and 'aislada=' in log and 'solo-prueba-ficticia' not in log
+    print('OK: bloqueo, cierre, recuperación, fechas, SQL incompleto, duplicado y resguardos')
 
 
 if __name__ == '__main__':
@@ -38,4 +129,4 @@ if __name__ == '__main__':
     import Models.mariadb_windows as motor
     instalado = Path(sys.argv[1])
     motor.recursos = lambda: instalado / '_internal'
-    preparar()
+    preparar() if sys.argv[2] == "inicial" else continuar()
