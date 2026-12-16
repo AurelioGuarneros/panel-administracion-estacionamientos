@@ -2,6 +2,40 @@
 
 Rama oficial `version-funcional-jorge-raspberry`. Base funcional de Jorge `60c41e8d765d2f2c8c85adb894872b5aa21bfde0`.
 
+## Windows x64 2026.12.16.7 · Recuperación de actualizaciones
+
+[Descargar el instalador EXE](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/releases/download/windows-2026.12.16.7/PanelEstacionamientos-Windows-x64.exe) · [SHA256SUMS.txt](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/releases/download/windows-2026.12.16.7/SHA256SUMS.txt) · Compilación `b7061abba70462fcc5a99d30b140431a5943f8b4` de la rama oficial · 76 025 800 bytes
+
+```text
+8B6EFB59FB75F634D1CBB6C2283DC4DB4402A7FB1F822E645344AF9E53123E38  PanelEstacionamientos-Windows-x64.exe
+```
+
+### Actualización para Jorge
+
+1. Cierra todas las ventanas del Panel. Desde la misma cuenta de Windows que usas a diario, ejecuta el EXE sobre la instalación actual. Conserva la carpeta de datos y el perfil de correo.
+2. Abre el Panel como administrador del Panel. En **Estado de actualización**, selecciona **Pino Suárez 27** y pulsa **Importar seleccionado**. El Panel aislará automáticamente la preparación abandonada y comprobará el ZIP antes de activarlo. Si detecta otra importación activa, espera a que termine.
+3. Comprueba la fecha de la última importación y consulta el corte 6015 del 15 de diciembre de 2026 si está incluido en el respaldo. Repite con las demás estaciones afectadas. Para el uso diario está disponible **Descargar e importar todos**. Punta Santa Rosa sigue sin respaldos disponibles.
+4. Si una validación falla, conserva los datos y consulta **Carpeta de datos y registros** → `logs/recuperacion.log`. Evita borrar temporales, desinstalar MariaDB o volver a configurar el correo.
+
+### Diagnóstico y alcance
+
+En MariaDB 11.4.14 nativa de Windows, el cambio de esquema con `RENAME TABLE` pasó la verificación inmediata. Tras reiniciar el motor, las tres relaciones de la base de consulta apuntaban otra vez al esquema temporal. Se comprobó en [GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49867885991) mediante `KEY_COLUMN_USAGE` y `SHOW CREATE TABLE`. La validación de la base anterior rechazaba esas referencias. La carga fallida dejaba tablas y el siguiente ZIP encontraba la temporal fija ocupada. Reiniciar libera los bloqueos y conserva las tablas. El registro histórico no permite atribuir todos los errores individuales a esta causa.
+
+El Panel comprueba los bloqueos de actualización y de MariaDB. Cada intento usa un esquema independiente. Las temporales abandonadas quedan aisladas y las activas se respetan. Para comparar instalaciones anteriores con recibo se reconoce el nombre histórico exacto de la temporal de la estación y se comprueban los padres dentro de la base vigente. Las nuevas versiones exigen referencias internas. Se validan el ZIP, SQL, la huella SHA-256, las relaciones, los recuentos y los máximos de Entradas. Tras resguardar la versión anterior y verificar la nueva con la cuenta lectora, el Panel cambia la referencia local mediante reemplazo atómico de un archivo protegido por DPAPI. La base anterior permanece disponible y las consultas abiertas conservan su versión. Los esquemas y resguardos históricos consumen espacio local. Las descargas admiten hasta tres intentos ante cortes transitorios.
+
+Boletos/Ingresos ya protegía el acceso a `title()` del panel integrado y admitía tiempos en texto. Para PDF se inicia una instancia independiente de Excel por COM y se liberan sus recursos incluso al fallar. Se intenta LibreOffice si está instalado en su ruta habitual. Si ambos fallan se informa dónde quedó el XLSX. La consulta sigue disponible.
+
+### Verificación automatizada
+
+[Instalación y reportes](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49871682062) y [MariaDB nativa](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49871682004) aprobados en Windows Server 2022 con datos ficticios. Se ejecutó la suite de Windows con 148 casos, 7 omitidos. En Linux pasaron las 177 pruebas locales. Dos PDF locales conservaron el logo de 162 × 55 puntos.
+
+- Instalación limpia, actualización sobre el EXE 2026.12.15.5 verificado por SHA-256 y reinstalación. Se compararon las huellas de los archivos de configuración, usuarios, catálogo, perfil de correo cifrado y datos ficticios.
+- Se reprodujo la estructura heredada con el cambio de esquema anterior. Se comprobó que una sesión con bloqueo activo mantuviera su temporal y que el Panel pudiera actualizar tras el cierre. La primera estación pasó de 1 a 2, 3 y 4 registros con fechas crecientes. Después se alternaron dos estaciones hasta 6 y 2 registros respectivamente. Se comprobó cada consulta y la deduplicación.
+- Se rechazaron un respaldo con fechas anteriores, SQL incompleto y una clave duplicada de MariaDB (1062). La versión vigente se conservó. Se interrumpió la carga tras crear la primera tabla. Tras reabrir se verificaron las relaciones internas y se importó la séptima fecha. El EXE instalado consultó 7 registros.
+- Se simuló la indisponibilidad de Excel por COM y se comprobó que el XLSX quedara intacto sin Office. LibreOffice instalado solo para la prueba generó un PDF real.
+
+**Pendiente en equipos físicos** — Confirmar en las computadoras de Jorge la recepción real, el corte de Pino Suárez y la siguiente actualización diaria. Comprobar Excel instalado mediante COM y la impresión. La consulta del corte 6015 en Ubuntu fue informada por Aurelio. Los instaladores de Linux no se modificaron.
+
 ## Linux 2026.12.15.6 · Ubuntu y Raspberry Pi
 
 [Publicación y sumas SHA-256](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/releases/tag/linux-2026.12.15.6) · [Compilación y pruebas en GitHub Actions](https://github.com/AurelioGuarneros/panel-administracion-estacionamientos/actions/runs/49628493354) · Commit `b1f9135eb3aed0770c06e704f48296e556475cfc` de la rama oficial.
