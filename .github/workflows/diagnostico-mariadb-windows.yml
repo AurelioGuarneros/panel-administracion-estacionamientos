@@ -48,7 +48,8 @@ jobs:
           Move-Item $distribucion.FullName (Join-Path $interno.FullName 'MariaDB')
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'panel-perfil-diagnostico'
           New-Item -ItemType Directory (Join-Path $env:LOCALAPPDATA 'PanelEstacionamientos/datos') -Force | Out-Null
-          python deployment/windows/verificar_recuperacion_nativa.py $app
+          python deployment/windows/verificar_recuperacion_nativa.py $app inicial
+          python deployment/windows/verificar_recuperacion_nativa.py $app continuar
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: diagnostico-mariadb-nativo
